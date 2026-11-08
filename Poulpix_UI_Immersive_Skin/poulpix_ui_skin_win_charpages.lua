@@ -210,16 +210,22 @@ local function KeepTitle(title)
 end
 local function KeepMapArt(f, depth)
     if depth > 5 then return end
+    local frameBg = {}
+    for _, k in ipairs({ "Bg", "Background", "BackgroundTexture", "TopTileStreaks", "TitleBg" }) do
+        local t = rawget(f, k)
+        if type(t) == "table" then frameBg[t] = true end
+    end
     for _, r in ipairs(Pack(f, "GetRegions")) do
         if TypeOf(r) == "Texture" and not ours[r] then
             local w, h = Size(r)
-            if w >= 200 and h >= 150 then
+            if frameBg[r] then
+                Fade(r)
+            elseif w >= 200 and h >= 150 then
                 faded[r] = nil
                 SK.guard = true
                 pcall(r.SetAlpha, r, 1)
                 SK.guard = false
-                local layer = Call(r, "GetDrawLayer")
-                if layer == "BACKGROUND" then pcall(r.SetDrawLayer, r, "BORDER", 0) end
+                pcall(r.SetDrawLayer, r, "BORDER", 1)
             end
         end
     end
@@ -504,7 +510,8 @@ local function DressWindow(f, opts)
             end
         end
         ShowDecor(d, on)
-        local bm = on and not opts.noBg and ns.BrushForWindow and ns.BrushForWindow(Call(f, "GetName"))
+        local mapWin = f == _G.TaxiFrame
+        local bm = on and not opts.noBg and not mapWin and ns.BrushForWindow and ns.BrushForWindow(Call(f, "GetName"))
         d.plateOwnsBg = false
         if bm and d.plate then
             d.plateOwnsBg = true

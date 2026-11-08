@@ -164,6 +164,7 @@ ns.defaults = {
     },
     menu = { accent = "class" },
     minimapShape = { shape = "square", height = 70 },
+    queueIcon = { size = 24, corner = "BOTTOMRIGHT", x = -2, y = 24 },
     dock = { shape = "square", ratio = 1.5, alignMap = true, plain = true },
     cd = { layout = "rows", swipe = 0.68, text = 38, dim = true, edge = true, shape = "square", scale = 100, barWidth = 230,
         models = { cdEssential = "icons", cdUtility = "icons", cdBuffs = "icons" },

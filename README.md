@@ -61,6 +61,7 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 
 *   Waypoint: a discreet diamond on screen with distance and arrival time. Ctrl + click on the map or your tracked quest.
 *   Flight timer that learns how long each flight lasts.
+*   Flight master map drawn on the continent map with its zone borders: hover a zone to light it up and see its name and level range.
 *   Zone levels on the continent maps, flight masters and dungeon entrances on every map, coordinates, map fading while you move.
 
 ### Blizzard windows, restyled

@@ -14,7 +14,37 @@ local function IsDark(r, g, b)
     local mx = math.max(r, g, b)
     return mx < 0.45 or (mx < 0.68 and 0.299 * r + 0.587 * g + 0.114 * b < 0.33)
 end
+local DARK_STRINGS = { NORMAL_QUEST_DISPLAY = 1, TRIVIAL_QUEST_DISPLAY = 0.6, IGNORED_QUEST_DISPLAY = 0.6 }
+local stringBackup = {}
+local function Hex(r, g, b)
+    local function C(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) end
+    return string.format("%02x%02x%02x", C(r), C(g), C(b))
+end
+-- Gossip and quest greeting titles carry their colour inside the text (|cff000000...|r),
+-- so the font colour fix cannot see it: the colour code in the format string is swapped instead.
+local function DarkStrings(on)
+    for n, dim in pairs(DARK_STRINGS) do
+        local cur = _G[n]
+        if on then
+            local orig = stringBackup[n] or cur
+            if type(orig) == "string" then
+                stringBackup[n] = orig
+                local tr, tg, tb = MenuText()
+                if type(tr) == "number" then
+                    local fixed = orig:gsub("|c(%x%x)(%x%x)(%x%x)(%x%x)", function(al, rh, gh, bh)
+                        local r, g, b = tonumber(rh, 16) / 255, tonumber(gh, 16) / 255, tonumber(bh, 16) / 255
+                        if IsDark(r, g, b) then return "|c" .. al .. Hex(tr * dim, tg * dim, tb * dim) end
+                    end)
+                    _G[n] = fixed
+                end
+            end
+        elseif stringBackup[n] then
+            _G[n] = stringBackup[n]
+        end
+    end
+end
 local function DarkFonts(on)
+    pcall(DarkStrings, on)
     for _, n in ipairs(DARK_FONTS) do
         local fo = _G[n]
         if type(fo) == "table" and type(fo.SetTextColor) == "function" then

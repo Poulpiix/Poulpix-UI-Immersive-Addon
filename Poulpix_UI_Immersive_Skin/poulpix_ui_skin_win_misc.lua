@@ -34,7 +34,7 @@ local function PaintSideTab(tab)
     if icon and H.accentIcons and H.accentIcons[icon] and H.PaintAccentIcon then H.PaintAccentIcon(icon) end
 end
 H.ROW_TABS = { ProfessionsFrame = true, LegacySystemFrame = true, FriendsFrame = true, SocialUIFrame = true,
-    LFGParentFrame = true }
+    LFGParentFrame = true, CollectionsJournal = true }
 function H.RowWindow(tab)
     local p = Call(tab, "GetParent")
     for _ = 1, 3 do
@@ -871,6 +871,44 @@ function H.InQuestRewards(b)
         o = Call(o, "GetParent")
     end
     return false
+end
+-- Golden glow around the reward the player picked. The game's own highlight is hidden by the skin,
+-- so nothing showed which reward was selected before turning the quest in.
+function H.QuestRewardGlow()
+    local hl = rawget(_G, "QuestInfoItemHighlight")
+    if H.questGlow or type(hl) ~= "table" or not hl.HookScript then return end
+    local g = CreateFrame("Frame", nil, hl)
+    g:EnableMouse(false)
+    H.questGlow = g
+    local function Edge(layer, a)
+        local t = g:CreateTexture(nil, layer)
+        t:SetColorTexture(1, 0.82, 0.2, a)
+        SK.ours[t] = true
+        return t
+    end
+    local fill = Edge("BACKGROUND", 0.12)
+    fill:SetAllPoints(g)
+    local function Frame4(thick, out, a)
+        local top, bottom, left, right = Edge("OVERLAY", a), Edge("OVERLAY", a), Edge("OVERLAY", a), Edge("OVERLAY", a)
+        top:SetPoint("TOPLEFT", g, "TOPLEFT", -out, out); top:SetPoint("TOPRIGHT", g, "TOPRIGHT", out, out); top:SetHeight(thick)
+        bottom:SetPoint("BOTTOMLEFT", g, "BOTTOMLEFT", -out, -out); bottom:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", out, -out); bottom:SetHeight(thick)
+        left:SetPoint("TOPLEFT", g, "TOPLEFT", -out, out); left:SetPoint("BOTTOMLEFT", g, "BOTTOMLEFT", -out, -out); left:SetWidth(thick)
+        right:SetPoint("TOPRIGHT", g, "TOPRIGHT", out, out); right:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", out, -out); right:SetWidth(thick)
+    end
+    Frame4(2, 0, 1)
+    Frame4(1, 2, 0.4)
+    local function Place()
+        local _, rel = Call(hl, "GetPoint", 1)
+        if not (ThemeOn("win") and type(rel) == "table" and Call(hl, "IsShown")) then g:Hide() return end
+        g:ClearAllPoints()
+        g:SetPoint("TOPLEFT", rel, "TOPLEFT", 0, 0)
+        g:SetPoint("BOTTOMRIGHT", rel, "BOTTOMRIGHT", 0, 0)
+        pcall(g.SetFrameLevel, g, (Call(rel, "GetFrameLevel") or 1) + 5)
+        g:Show()
+    end
+    hl:HookScript("OnShow", Place)
+    hooksecurefunc(hl, "SetPoint", Place)
+    Place()
 end
 H.questPlacing = false
 local QUEST_BTN_GAP = 4

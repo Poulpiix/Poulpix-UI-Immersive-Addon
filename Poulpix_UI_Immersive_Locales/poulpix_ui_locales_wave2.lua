@@ -144,3 +144,12 @@ W("Brush orb: ink", "Orbe en brosse : encre", "Pinsel-Kugel: Tusche", "Orbe de p
 W("Brush orb: rough", "Orbe en brosse : rugueuse", "Pinsel-Kugel: rau", "Orbe de pincel: áspera", "笔触球：粗糙", "붓 구슬: 거칠게", "Кисть-шар: грубая", "ブラシオーブ：ざらつき", "كرة فرشاة: خشنة")
 W("Brush orb: bold", "Orbe en brosse : épaisse", "Pinsel-Kugel: kräftig", "Orbe de pincel: gruesa", "笔触球：粗", "붓 구슬: 굵게", "Кисть-шар: жирная", "ブラシオーブ：太", "كرة فرشاة: عريضة")
 W("Free space around the effect", "Espace libre autour de l'effet", "Freiraum um den Effekt", "Espacio libre alrededor del efecto", "效果周围的空白", "효과 주변 여유 공간", "Свободное место вокруг эффекта", "エフェクト周囲の余白", "مساحة حرة حول التأثير")
+W("Queue icon (dungeons, battlegrounds)", "Icône de file d'attente (donjons, champs de bataille)", "Warteschlangensymbol (Dungeons, Schlachtfelder)",
+    "Icono de cola (mazmorras, campos de batalla)", "排队图标（地下城、战场）", "대기열 아이콘 (던전, 전장)", "Значок очереди (подземелья, поля боя)",
+    "キューアイコン（ダンジョン、戦場）", "أيقونة قائمة الانتظار (الزنزانات، ساحات القتال)")
+W("Corner on the minimap", "Coin sur la minimap", "Ecke an der Minikarte", "Esquina en el minimapa", "小地图上的角落", "미니맵의 모서리",
+    "Угол на миникарте", "ミニマップ上の角", "الزاوية على الخريطة المصغرة")
+W("Top left", "En haut à gauche", "Oben links", "Arriba a la izquierda", "左上", "왼쪽 위", "Слева сверху", "左上", "أعلى اليسار")
+W("Top right", "En haut à droite", "Oben rechts", "Arriba a la derecha", "右上", "오른쪽 위", "Справа сверху", "右上", "أعلى اليمين")
+W("Bottom left", "En bas à gauche", "Unten links", "Abajo a la izquierda", "左下", "왼쪽 아래", "Слева снизу", "左下", "أسفل اليسار")
+W("Bottom right", "En bas à droite", "Unten rechts", "Abajo a la derecha", "右下", "오른쪽 아래", "Справа снизу", "右下", "أسفل اليمين")

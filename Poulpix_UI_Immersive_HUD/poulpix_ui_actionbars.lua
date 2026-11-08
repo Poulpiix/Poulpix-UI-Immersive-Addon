@@ -468,6 +468,7 @@ local MENU_ITEMS = {
     { icon = "lfg", tip = "Group finder", buttons = { "LFGMicroButton", "LFDMicroButton" } },
     { icon = "pvp", tip = "PvP", buttons = { "PVPMicroButton" } },
     { icon = "map", tip = "World map", buttons = { "WorldMapMicroButton" } },
+    { icon = "armor", tip = "Collections", buttons = { "CollectionsMicroButton" } },
     { icon = "menu", tip = "Game menu", buttons = { "MainMenuMicroButton" } },
     { icon = "help", tip = "Help", buttons = { "HelpMicroButton" } },
 }
@@ -583,6 +584,25 @@ local function DockFader(block, idle)
         self:SetAlpha(over and 1 or idle)
     end)
 end
+-- The game's own menu button only reacts when the mouse is over it (IsMouseOver check in its OnClick).
+-- Our dock button sits elsewhere, so a secure click on it does nothing. We open the menu ourselves,
+-- the same way the game does. GameMenuFrame is not protected, so this also works in combat.
+local function ToggleGameMenuFromDock()
+    local ok = pcall(function()
+        if GameMenuFrame and GameMenuFrame:IsShown() then
+            if SOUNDKIT and PlaySound then PlaySound(SOUNDKIT.IG_MAINMENU_QUIT) end
+            HideUIPanel(GameMenuFrame)
+        else
+            if AreAllPanelsDisallowed and AreAllPanelsDisallowed() then return end
+            if SettingsPanel and SettingsPanel:IsShown() then SettingsPanel:Close() end
+            if CloseMenus then CloseMenus() end
+            if CloseAllWindows then CloseAllWindows() end
+            if SOUNDKIT and PlaySound then PlaySound(SOUNDKIT.IG_MAINMENU_OPEN) end
+            ShowUIPanel(GameMenuFrame)
+        end
+    end)
+    if not ok and ToggleGameMenu then pcall(ToggleGameMenu) end
+end
 local function CreateMenuDock()
     local block = ns.CreateBlock("micro", "Game menu", false, ns.barsRoot, ns.barsMaskFrame)
     block.autoSize = true
@@ -594,11 +614,17 @@ local function CreateMenuDock()
         for _, n in ipairs(item.buttons) do
             if _G[n] then target = _G[n] break end
         end
-        if target then
+        local isMenu = item.icon == "menu"
+        if target or (isMenu and GameMenuFrame) then
             local b = CreateFrame("Button", "PoulpixUIDock" .. #menuButtons + 1, block, "SecureActionButtonTemplate")
-            if MODERN then b:RegisterForClicks("AnyUp", "AnyDown") else b:RegisterForClicks("AnyUp") end
-            b:SetAttribute("type", "click")
-            b:SetAttribute("clickbutton", target)
+            if isMenu then
+                b:RegisterForClicks("AnyUp")
+                b:HookScript("PostClick", ToggleGameMenuFromDock)
+            else
+                if MODERN then b:RegisterForClicks("AnyUp", "AnyDown") else b:RegisterForClicks("AnyUp") end
+                b:SetAttribute("type", "click")
+                b:SetAttribute("clickbutton", target)
+            end
             b.tip = item.tip
             StyleDockButton(b, 26, item.icon)
             menuButtons[#menuButtons + 1] = b

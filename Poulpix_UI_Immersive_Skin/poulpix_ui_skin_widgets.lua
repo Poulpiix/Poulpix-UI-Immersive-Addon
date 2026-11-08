@@ -228,6 +228,7 @@ local function DressSlot(b, row)
     if H.InQuestRewards and H.InQuestRewards(b) then
         d.bg:SetVertexColor(0, 0, 0, 0)
         SetLines(d.edge, 0, 0, 0, 0)
+        if H.QuestRewardGlow then pcall(H.QuestRewardGlow) end
         return
     end
     local auc = H.InAuction(b)
@@ -390,7 +391,9 @@ local function DressFrame(c, keepArt)
     local on = ThemeOn("win")
     local nine = rawget(c, "NineSlice")
     local k = Key(c)
-    local inset = type(nine) == "table" or k:find("inset", 1, true) ~= nil
+    -- The guild member panel floats beside the Communities window, so it needs a real background
+    local detail = k:find("memberdetail", 1, true) ~= nil
+    local inset = type(nine) == "table" or k:find("inset", 1, true) ~= nil or detail
     local title = rawget(c, "Title")
     local _, h = Size(c)
     local header = type(title) == "table" and TypeOf(title) == "FontString" and h > 0 and h <= 34
@@ -429,7 +432,10 @@ local function DressFrame(c, keepArt)
         end
     end
     ShowDecor(d, on)
-    if not on then return end
+    if not on then
+        if d.plate and ns.Brush_Hide then ns.Brush_Hide(d.plate) end
+        return
+    end
     local ar, ag, ab, aa = Accent()
     if d.bg then
         local r, g, b, a = MenuInset()
@@ -437,6 +443,21 @@ local function DressFrame(c, keepArt)
         SetLines(d.edge, ar, ag, ab, aa * 0.35)
         if H.InComm(c) then d.bg:SetVertexColor(0, 0, 0, 0) end
         if H.WindowInset and H.WindowInset(c) then d.bg:SetVertexColor(0, 0, 0, 0) end
+        if detail then
+            -- same brush background as the other windows, plain translucent fill if no brush is selected
+            if not d.plate and H.MakePlate then d.plate = H.MakePlate(c) end
+            local bm = ns.BrushForWindow and ns.BrushForWindow("CommunitiesFrame")
+            if bm and d.plate and ns.Brush_Layout then
+                ns.Brush_Layout(d.plate, d.bg, bm, 0, 0, 0, ns.PlateStrength(1), ns.Brush_BodyPad(d.bg))
+                d.bg:SetVertexColor(0, 0, 0, 0)
+                SetLines(d.edge, ar, ag, ab, 0)
+            else
+                if d.plate and ns.Brush_Hide then ns.Brush_Hide(d.plate) end
+                local mr, mg, mb, ma = SK.MenuBg()
+                d.bg:SetVertexColor(mr or 0.05, mg or 0.05, mb or 0.05, math.max(ma or 0.8, 0.85))
+                SetLines(d.edge, ar, ag, ab, aa or 0.45)
+            end
+        end
     end
     if d.line then
         d.line:SetVertexColor(ar, ag, ab, 0.22 / 0.45 * aa)

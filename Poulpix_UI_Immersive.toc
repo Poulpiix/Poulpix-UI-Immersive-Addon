@@ -2,7 +2,7 @@
 ## Title: Poulpix UI Immersive
 ## Notes: Minimal, peripheral HUD with fading, masks and vignette, situation camera and waypoints.
 ## Author: Poulpix
-## Version: 0.9.89
+## Version: 0.9.90
 ## SavedVariables: PoulpixUIImmersiveDB, ImmersiveHUDDB
 ## OptionalDeps:
 ## X-License: All rights reserved
@@ -34,6 +34,7 @@ Poulpix_UI_Immersive_World\poulpix_ui_world.lua
 Poulpix_UI_Immersive_World\poulpix_ui_camera.lua
 Poulpix_UI_Immersive_World\poulpix_ui_waypoint.lua
 Poulpix_UI_Immersive_World\poulpix_ui_travel.lua
+Poulpix_UI_Immersive_World\poulpix_ui_taxizones.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_simulation.lua
 Poulpix_UI_Immersive_Effects\poulpix_ui_fxdata.lua
 Poulpix_UI_Immersive_Effects\poulpix_ui_conditions.lua

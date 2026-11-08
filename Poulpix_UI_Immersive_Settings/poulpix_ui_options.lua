@@ -1689,6 +1689,17 @@ PAGES.minimap = function(B, db)
         function() return ms.shape end, function(v) ms.shape = v end, On)
     B.Slider("Rectangle height (% of the width)", function() return ms.height end, function(v) ms.height = v end,
         50, 90, 10, "%d%%", function() return On() and ms.shape == "rect" end)
+    B.Section("Queue icon (dungeons, battlegrounds)")
+    local function QI()
+        if type(ns.db.queueIcon) ~= "table" then ns.db.queueIcon = { size = 24, corner = "BOTTOMRIGHT", x = -2, y = 24 } end
+        return ns.db.queueIcon
+    end
+    B.Slider("Size", function() return QI().size or 24 end, function(v) QI().size = v end, 12, 64, 1, "%d")
+    B.Dropdown("Corner on the minimap", { { "TOPLEFT", "Top left" }, { "TOPRIGHT", "Top right" }, { "BOTTOMLEFT", "Bottom left" },
+        { "BOTTOMRIGHT", "Bottom right" }, { "CENTER", "Center" } },
+        function() return QI().corner or "BOTTOMRIGHT" end, function(v) QI().corner = v end, On)
+    B.Slider("Horizontal offset", function() return QI().x or -2 end, function(v) QI().x = v end, -80, 80, 1, "%d", On)
+    B.Slider("Vertical offset", function() return QI().y or 24 end, function(v) QI().y = v end, -80, 80, 1, "%d", On)
     B.Section("Menu and bags")
     B.Check("Show game menu dock", S("micro"), SS("micro"))
     B.Check("Show bag dock", S("bags"), SS("bags"))

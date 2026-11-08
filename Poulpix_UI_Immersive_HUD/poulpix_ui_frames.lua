@@ -1448,9 +1448,73 @@ local CORNER = {
     { "MiniMapBattlefieldFrame", "BOTTOMRIGHT", -2, 2 },
     { "MiniMapTracking", "TOPLEFT", 2, -2 },
     { "GameTimeFrame", "TOPRIGHT", 0, 0 },
-    { "MiniMapLFGFrame", "BOTTOMRIGHT", -2, 24 },
-    { "QueueStatusMinimapButton", "BOTTOMRIGHT", -2, 24 },
 }
+local QUEUE = { "QueueStatusButton", "QueueStatusMinimapButton", "MiniMapLFGFrame" }
+local queueOrig, queueHooked = {}, {}
+local queueBusy = false
+local PlaceQueueIcon
+local function QueueCfg()
+    local q = ns.db and ns.db.queueIcon
+    if type(q) ~= "table" then
+        q = { size = 24, corner = "BOTTOMRIGHT", x = -2, y = 24 }
+        if ns.db then ns.db.queueIcon = q end
+    end
+    return q
+end
+PlaceQueueIcon = function(obj)
+    if queueBusy or not obj or not ns.db then return end
+    if InCombatLockdown() and obj.IsProtected and obj:IsProtected() then return end
+    local f = blocks.minimap
+    local q = QueueCfg()
+    queueBusy = true
+    pcall(function()
+        local o = queueOrig[obj]
+        if not o then
+            local pts = {}
+            for i = 1, (obj.GetNumPoints and obj:GetNumPoints() or 0) do pts[i] = { obj:GetPoint(i) } end
+            local w = obj:GetWidth()
+            o = { parent = obj:GetParent(), points = pts, scale = obj:GetScale(), w = (type(w) == "number" and w > 0) and w or 32,
+                strata = obj:GetFrameStrata(), level = obj:GetFrameLevel() }
+            queueOrig[obj] = o
+        end
+        local size = math.max(12, math.min(64, q.size or 24))
+        local sc = size / o.w
+        if math.abs(obj:GetScale() - sc) > 0.001 then obj:SetScale(sc) end
+        if f and f.captured and ns.db.show.minimap then
+            o.moved = true
+            if obj:GetParent() ~= f then obj:SetParent(f) end
+            obj:SetFrameStrata(f:GetFrameStrata())
+            obj:SetFrameLevel(Minimap:GetFrameLevel() + 6)
+            local corner = q.corner or "BOTTOMRIGHT"
+            obj:ClearAllPoints()
+            obj:SetPoint(corner, f.area or f, corner, (q.x or -2) / sc, (q.y or 24) / sc)
+        elseif o.moved then
+            o.moved = false
+            obj:SetParent(o.parent or UIParent)
+            obj:ClearAllPoints()
+            for _, pt in ipairs(o.points) do obj:SetPoint(unpack(pt)) end
+            if o.strata then obj:SetFrameStrata(o.strata) end
+            if o.level then obj:SetFrameLevel(o.level) end
+        end
+    end)
+    queueBusy = false
+end
+local function ApplyQueueIcons()
+    for _, n in ipairs(QUEUE) do
+        local obj = _G[n]
+        if obj then
+            if not queueHooked[obj] and ns.HSF then
+                queueHooked[obj] = true
+                local function Again(self) if not queueBusy then PlaceQueueIcon(self) end end
+                pcall(ns.HSF, obj, "SetPoint", Again)
+                pcall(ns.HSF, obj, "SetParent", Again)
+                pcall(ns.HSF, obj, "SetScale", Again)
+            end
+            PlaceQueueIcon(obj)
+        end
+    end
+end
+ns.Frames_ApplyQueueIcons = ApplyQueueIcons
 local UpdateMinimapButtonsAlpha
 local MINIMAP_MASKS = "Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Minimap\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -1577,6 +1641,7 @@ function ns.Frames_ApplyMinimap()
         end
         f.border:SetVertexColor(Col("minimapBorder"))
         f.border:Show()
+        pcall(ApplyQueueIcons)
     elseif f.captured then
         f.captured = false
         for obj, o in pairs(minimapOrig) do
@@ -1602,6 +1667,9 @@ function ns.Frames_ApplyMinimap()
         pcall(Minimap.SetHitRectInsets, Minimap, 0, 0, 0, 0)
         GetMinimapShape = blizzardShape
         f.border:Hide()
+        pcall(ApplyQueueIcons)
+    else
+        pcall(ApplyQueueIcons)
     end
 end
 local addonButtons = {}
@@ -1663,6 +1731,7 @@ function ns.Frames_ReassertMinimap()
             obj:SetPoint(c[2], f, c[2], c[3], c[4])
         end
     end
+    pcall(ApplyQueueIcons)
 end
 local function CreateQuestBlock()
     local f = CreateBlock("quest", "Quest tracker", false)

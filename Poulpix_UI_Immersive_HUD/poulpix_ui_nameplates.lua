@@ -1374,6 +1374,21 @@ local function PlateLaidOut(plate)
     end)
     return good
 end
+local SCALE_MIN, SCALE_MAX = 0.25, 4
+local function FixScale(o)
+    local good = false
+    pcall(function()
+        local parent = o:GetParent()
+        local pes = parent and parent:GetEffectiveScale()
+        local ues = UIParent:GetEffectiveScale()
+        if type(pes) ~= "number" or type(ues) ~= "number" or pes <= 0 or ues <= 0 then return end
+        local sc = ues * (rawget(o, "isTarget") and 1.1 or 1) / pes
+        if sc < SCALE_MIN or sc > SCALE_MAX then return end
+        if math.abs((rawget(o, "puiScale") or 0) - sc) > 0.005 then o.puiScale = sc; o:SetScale(sc) end
+        good = true
+    end)
+    return good
+end
 local function Update(o)
     local unit = o.unit
     if not unit or not UnitExists(unit) then return end
@@ -1394,6 +1409,16 @@ local function Update(o)
             o:SetAlpha(0)
             return
         end
+    end
+    do
+        local tgt = false
+        pcall(function() tgt = UnitIsUnit(unit, "target") and true or false end)
+        o.isTarget = tgt
+    end
+    if not FixScale(o) then
+        o.misplaced = "scale"
+        o:SetAlpha(0)
+        return
     end
     o.misplaced = nil
     if o.uf and o.uf.GetAlpha and o.uf:GetAlpha() ~= 0 then
@@ -1499,14 +1524,6 @@ local function Update(o)
     end
     NameOnly(o, npcFriend)
     PlateBrush(o, npcFriend)
-    pcall(function()
-        local pes = o:GetParent():GetEffectiveScale()
-        local want = UIParent:GetEffectiveScale() * (isTarget and 1.1 or 1)
-        if pes and pes > 0 then
-            local sc = want / pes
-            if math.abs((o.puiScale or 0) - sc) > 0.01 then o.puiScale = sc; o:SetScale(sc) end
-        end
-    end)
 end
 local function KeepHidden(uf)
     if not uf or ufHooked[uf] or not ns.HSF then return end
@@ -1585,6 +1602,10 @@ local function Attach(unit)
         overlays[plate] = o
         local acc = 0
         o:SetScript("OnUpdate", function(self, dt)
+            if not FixScale(self) then
+                self.misplaced = "scale"
+                self:SetAlpha(0)
+            end
             acc = acc + dt
             if acc < 0.1 then return end
             acc = 0
@@ -1593,6 +1614,8 @@ local function Attach(unit)
     end
     if o.unit and byUnit[o.unit] == o then byUnit[o.unit] = nil end
     o.unit, o.uf = unit, uf
+    o.isTarget = nil
+    o:SetAlpha(0)
     o:ClearAllPoints()
     o:SetPoint("CENTER", plate, "CENTER", 0, 0)
     o.bar:Snap()

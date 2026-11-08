@@ -105,6 +105,13 @@ local function IsGlyphButton(b)
     return type(Call(b, "GetNormalTexture")) == "table"
 end
 local kindCache = setmetatable({}, { __mode = "k" })
+-- Money buttons (gold, silver, copper) and alternate currency buttons draw coloured coins. They are small and
+-- have no text until the game writes the amount, so they were taken for glyph buttons and turned grey.
+function H.IsCoinButton(b)
+    if Has(Key(b), { "goldbutton", "silverbutton", "copperbutton", "moneyframe", "altcurrency" }) then return true end
+    local n = Call(b, "GetNormalTexture")
+    return type(n) == "table" and Has(Key(n, true), { "coin", "moneyicons", "goldicon", "silvericon", "coppericon" })
+end
 function H.IsEvent(c)
     local n = Call(c, "GetName")
     return type(n) == "string" and (n:find("EventButton", 1, true) ~= nil or n:find("DayButton", 1, true) ~= nil)
@@ -179,7 +186,9 @@ local function Kind(c)
     elseif ot == "Button" or ot == "DropdownButton" or ot == "ItemButton" then
         local k = Key(c)
         local pk = ParentKey(c)
-        if (pk == "CloseButton" or pk == "ClosePanelButton" or k:find("closebutton", 1, true)) and not TextOf(c) then
+        if H.IsCoinButton(c) then
+            kind = "skip"
+        elseif (pk == "CloseButton" or pk == "ClosePanelButton" or k:find("closebutton", 1, true)) and not TextOf(c) then
             kind = "close"
         elseif pk == "Thumb" or k:find("thumb", 1, true) then
             kind = "thumb"

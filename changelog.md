@@ -1,8 +1,24 @@
-# Poulpix UI Immersive — What's new  (0.9.89)
+# Poulpix UI Immersive — What's new  (0.9.90)
 
 Changes to the addon, day by day, newest first.
 
 ---
+
+## November 6, 2026 (0.9.90)
+**New**
+- **Queue icon** (dungeon finder, battlegrounds): its size, its corner on the minimap and its offsets can be set on the "Minimap" page. It is smaller by default and sits in the minimap's corner instead of floating over the map.
+- **Collections icon in the menu dock**: a new icon opens the Collections window (mounts, pets, toys and the Appearances tab for transmog), so it no longer takes the game's menu to reach it.
+- **Zones on the flight map**: the flight master map now shows the world map of the continent, with its zone borders, under the flight points. Hovering a zone lights it up and shows its name and level range.
+
+**Fixed**
+- **Nameplates**: a plate no longer shows up huge across the screen now and then. While the game is still placing or resizing a plate, ours stays hidden instead of being drawn at a wrong size, and its size is checked every frame.
+- **Quest titles in NPC dialogues** (gossip and quest greeting): readable in the addon's text colour instead of black on the dark background. Close and open the dialogue again if one is already open.
+- **Menu dock**: the "Game menu" gear opens the game menu again (it did nothing when clicked). Clicking it again closes the menu.
+- **Coins in windows** (vendor prices, your gold at the bottom of the vendor window, and other money amounts): gold, silver and copper coins keep their colours again instead of all showing grey, so they can be told apart.
+- **Guild member panel** (click a member in the guild roster): the panel that shows the member's details has its brush background again, like the other windows, instead of being see-through over the game world.
+- **Quest rewards**: the reward you pick when turning in a quest now gets a golden glow around its frame, so you can see which one is selected before you click Complete Quest.
+- **Collections window**: its tabs (mounts, pets, toys, appearances) now sit in a row above the window, like the tabs of the character sheet and the social window, instead of a column on the right side.
+- **Flight map**: the map of the flight paths window is visible again instead of a flat grey panel with only the flight points on it.
 
 ## October 23, 2026 (0.9.89)
 **New**
