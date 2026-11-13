@@ -31,6 +31,22 @@ local function Accent()
     return r, g, b, a
 end
 ns.MenuAccent = Accent
+-- colour of the white glyph icons (tabs of the windows, character sheet buttons, dock): white with the
+-- accent on the selected one, or the class colour on all of them (db.menu.icons = "class")
+local function GlyphColour(selected)
+    local mode = ns.db and ns.db.menu and ns.db.menu.icons
+    if mode == "class" then
+        local _, class = UnitClass("player")
+        local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if cc then return cc.r, cc.g, cc.b, selected and 1 or 0.75 end
+    end
+    if selected then
+        local r, g, b = Accent()
+        return r, g, b, 1
+    end
+    return 0.85, 0.85, 0.8, 1
+end
+ns.GlyphColour = GlyphColour
 local function Hover(t)
     local r, g, b = Accent()
     t:SetVertexColor(r, g, b, 0.12)
@@ -89,7 +105,10 @@ local function Region(f, key)
     if type(r) == "table" then return r end
     return nil
 end
-local function Num(v, d) return type(v) == "number" and v or d end
+local function Num(v, d)
+    if type(v) ~= "number" or (type(issecretvalue) == "function" and issecretvalue(v)) then return d end
+    return v
+end
 local function Usable(f)
     return type(f) == "table" and f.GetObjectType and f.CreateTexture and not (f.IsForbidden and f:IsForbidden())
 end

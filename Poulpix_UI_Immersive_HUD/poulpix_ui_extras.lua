@@ -233,10 +233,7 @@ function ns.Extras_Init()
         ns.Extras_Update()
     end)
     local acc = 0
-    ev:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.1 then return end
-        acc = 0
+    ns.Tick.Every("extras:ev", 0.1, function(_, dt)
         if not ns.db then return end
         for _, f in ipairs(unitBlocks) do
             if X()[f.flag] then pcall(UpdateUnitBlock, f) end

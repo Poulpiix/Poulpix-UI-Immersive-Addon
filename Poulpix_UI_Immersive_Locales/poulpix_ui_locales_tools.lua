@@ -2,11 +2,28 @@
 local addonName, ns = ...
 local A = ns.AddTranslations
 A("enUS", {
+    ["Friendly plates in instances note"] = "In dungeons, raids and battlegrounds the game locks the plates of your allies: no addon can draw its own there. The addon then uses what the game allows (names only, in its font and class colours, or no plates). Back to normal outside.",
+    ["Breath bar background note"] = "Its brush background is set with the other elements in Visibility and appearance > Minimap, menu & quests > Background of each element; its colours are there too.",
+    ["Breath bar note"] = "Breath under water, fatigue in deep water and feign death, drawn in the style of your bars and movable like the other elements. The game's own bars are hidden while it is on.",
     ["Flight timer note"] = "The game does not say how long a flight lasts: each flight that lands is timed and remembered for all your characters. A route never flown shows an estimate (~) from its length.",
     ["Fishing note"] = "Bind the key in the game's Key Bindings > AddOns > \"Fishing (Poulpix UI)\". It equips a fishing pole from your bags when none is in hand, then casts Fishing; while the line is out the same key reels the fish in.",
 })
 A("frFR", {
     ["Flight timer"] = "Minuteur de vol",
+    ["Breath bar"] = "Barre de souffle",
+    ["In dungeons, raids and battlegrounds"] = "En donjon, raid et champ de bataille",
+    ["Names only, in the addon's font"] = "Noms seuls, dans la police de l'addon",
+    ["Hidden"] = "Cachées",
+    ["The game's plates"] = "Barres du jeu",
+    ["Friendly plates in instances note"] = "En donjon, raid et champ de bataille, le jeu verrouille les barres de nom de tes alliés : aucun addon ne peut y dessiner les siennes. L'addon utilise alors ce que le jeu permet (noms seuls, dans sa police et aux couleurs de classe, ou pas de barres). Retour à la normale dehors.",
+    ["Breath bar note"] = "Souffle sous l'eau, fatigue en eaux profondes et feinte de mort, au style de tes barres et déplaçable comme les autres éléments. Les barres du jeu sont cachées tant qu'elle est active.",
+    ["Breath bar (element)"] = "Barre de souffle (élément)",
+    ["Move the breath bar"] = "Déplacer la barre de souffle",
+    ["Breath bar shape"] = "Forme de la barre de souffle",
+    ["Breath bar: breath"] = "Barre de souffle : souffle",
+    ["Breath bar: fatigue"] = "Barre de souffle : fatigue",
+    ["Breath bar: feign death"] = "Barre de souffle : feinte de mort",
+    ["Breath bar background note"] = "Son fond pinceau se règle avec les autres éléments dans Visibilité et apparence > Minicarte, menu et quêtes > Fond de chaque élément ; ses couleurs y sont aussi.",
     ["Flight timer note"] = "Le jeu ne donne pas la durée d'un vol : chaque vol qui arrive est chronométré et retenu pour tous tes personnages. Un trajet jamais fait affiche une estimation (~) d'après sa longueur.",
     ["Flight timer (element)"] = "Minuteur de vol (élément)",
     ["Move the flight timer"] = "Déplacer le minuteur de vol",
@@ -59,3 +76,177 @@ A("frFR", {
     ["%s Spell Damage"] = "Dégâts des sorts de %s",
     ["Fire"] = "Feu", ["Frost"] = "Givre", ["Shadow"] = "Ombre", ["Nature"] = "Nature", ["Arcane"] = "Arcanes", ["Holy"] = "Sacré",
 })
+-- Gear judge (poulpix_ui_gear.lua). Order of each list: KEYS.
+do
+    local KEYS = {
+        "Gear judge", "Automatic (talents and level)", "Gear judge: your class cannot use it.", "Gear score:", "Profile:", "Worn.",
+        "Your two-hand weapon would come off: compare it with a main-hand weapon.", "Upgrade (%+.1f%s)", "Downgrade (%+.1f%s)",
+        "About the same as what you wear.", "Requires level %d.", "Health (with Stamina)", "Mana (with Intellect)", "Gains:", "Losses:",
+        "Upgrade looted: %s%s", "Defense", "Dodge", "Parry", "Block", "Crushing blow threshold", "Spell hit", "Spell crit",
+        "Bonus healing", "Bonus damage", "Mana regen in combat (5 s)", "Hit", "Crit", "Attack Power",
+        "The gear judge has no data for your class.", "Score profile", "Chosen from your talents and level.", "Chosen in the options.",
+        "Total score", "Key numbers", "Alerts", "No enchant missing.", "%d enchants missing:", "Stat weights",
+        "Score per point of each stat, highest first.",
+        "Click: your stat weights, key numbers and missing enchants, or back to the stats.",
+        "Score and verdict in item tooltips", "Gains and losses stat by stat", "Green arrow on the upgrades in the bags",
+        "A message when you loot an upgrade", "Profile", "Leveling: solo or in dungeons", "Solo", "Dungeons",
+    }
+    local T = {
+        frFR = {
+            "Juge d'équipement", "Automatique (talents et niveau)", "Juge d'équipement : ta classe ne peut pas l'utiliser.", "Score :", "Profil :", "Porté.",
+            "Ton arme à deux mains serait retirée : compare-le avec une arme de main droite.", "Amélioration (%+.1f%s)", "Moins bien (%+.1f%s)",
+            "À peu près pareil que ce que tu portes.", "Niveau %d requis.", "Vie (avec l'Endurance)", "Mana (avec l'Intelligence)", "Gains :", "Pertes :",
+            "Amélioration ramassée : %s%s", "Défense", "Esquive", "Parade", "Blocage", "Seuil des coups écrasants", "Toucher des sorts", "Critique des sorts",
+            "Soins bonus", "Dégâts bonus", "Régén. de mana en combat (5 s)", "Toucher", "Critique", "Puissance d'attaque",
+            "Le juge d'équipement n'a pas de données pour ta classe.", "Profil de score", "Choisi d'après tes talents et ton niveau.", "Choisi dans les options.",
+            "Score total", "Chiffres clés", "Alertes", "Aucun enchantement manquant.", "%d enchantements manquants :", "Poids des stats",
+            "Score par point de chaque stat, du plus élevé au plus bas.",
+            "Clic : tes poids de stats, tes chiffres clés et tes enchantements manquants, ou retour aux statistiques.",
+            "Score et verdict dans les infobulles des objets", "Gains et pertes stat par stat", "Flèche verte sur les améliorations dans les sacs",
+            "Un message quand tu ramasses une amélioration", "Profil", "Montée en niveau : en solo ou en donjon", "En solo", "En donjon",
+        },
+        deDE = {
+            "Ausrüstungsrichter", "Automatisch (Talente und Stufe)", "Ausrüstungsrichter: deine Klasse kann das nicht benutzen.", "Wertung:", "Profil:", "Angelegt.",
+            "Deine Zweihandwaffe würde abgelegt: vergleiche es mit einer Waffenhandwaffe.", "Verbesserung (%+.1f%s)", "Schlechter (%+.1f%s)",
+            "Etwa gleich wie das Angelegte.", "Benötigt Stufe %d.", "Gesundheit (mit Ausdauer)", "Mana (mit Intelligenz)", "Gewinne:", "Verluste:",
+            "Verbesserung erhalten: %s%s", "Verteidigung", "Ausweichen", "Parieren", "Blocken", "Schwelle für schmetternde Schläge", "Zaubertrefferchance", "Zauberkritische Trefferchance",
+            "Bonusheilung", "Bonusschaden", "Manaregeneration im Kampf (5 s)", "Trefferchance", "Kritische Trefferchance", "Angriffskraft",
+            "Der Ausrüstungsrichter hat keine Daten für deine Klasse.", "Wertungsprofil", "Gewählt nach deinen Talenten und deiner Stufe.", "In den Optionen gewählt.",
+            "Gesamtwertung", "Kennzahlen", "Hinweise", "Keine Verzauberung fehlt.", "%d Verzauberungen fehlen:", "Wertgewichte",
+            "Wertung pro Punkt jedes Werts, vom höchsten zum niedrigsten.",
+            "Klick: deine Wertgewichte, Kennzahlen und fehlenden Verzauberungen, oder zurück zu den Werten.",
+            "Wertung und Urteil in den Gegenstands-Tooltips", "Gewinne und Verluste Wert für Wert", "Grüner Pfeil auf Verbesserungen in den Taschen",
+            "Eine Nachricht, wenn du eine Verbesserung erhältst", "Profil", "Stufenaufstieg: allein oder in Dungeons", "Allein", "In Dungeons",
+        },
+        esES = {
+            "Juez de equipo", "Automático (talentos y nivel)", "Juez de equipo: tu clase no puede usarlo.", "Puntuación:", "Perfil:", "Equipado.",
+            "Tu arma a dos manos se quitaría: compáralo con un arma de mano derecha.", "Mejora (%+.1f%s)", "Peor (%+.1f%s)",
+            "Más o menos igual que lo que llevas.", "Requiere nivel %d.", "Salud (con Aguante)", "Maná (con Intelecto)", "Ganancias:", "Pérdidas:",
+            "Mejora obtenida: %s%s", "Defensa", "Esquivar", "Parar", "Bloqueo", "Umbral de golpes aplastantes", "Golpe de hechizos", "Crítico de hechizos",
+            "Sanación adicional", "Daño adicional", "Regeneración de maná en combate (5 s)", "Golpe", "Crítico", "Poder de ataque",
+            "El juez de equipo no tiene datos para tu clase.", "Perfil de puntuación", "Elegido según tus talentos y tu nivel.", "Elegido en las opciones.",
+            "Puntuación total", "Cifras clave", "Avisos", "No falta ningún encantamiento.", "Faltan %d encantamientos:", "Peso de las estadísticas",
+            "Puntuación por punto de cada estadística, de mayor a menor.",
+            "Clic: tus pesos de estadísticas, cifras clave y encantamientos que faltan, o volver a las estadísticas.",
+            "Puntuación y veredicto en las descripciones de objetos", "Ganancias y pérdidas estadística por estadística", "Flecha verde en las mejoras de las bolsas",
+            "Un mensaje al obtener una mejora", "Perfil", "Subida de nivel: en solitario o en mazmorras", "En solitario", "En mazmorras",
+        },
+        zhCN = {
+            "装备评判", "自动（天赋和等级）", "装备评判：你的职业无法使用。", "评分：", "配置：", "已装备。",
+            "你的双手武器会被卸下：请与主手武器比较。", "提升（%+.1f%s）", "下降（%+.1f%s）",
+            "与你所穿的差不多。", "需要等级 %d。", "生命值（含耐力）", "法力值（含智力）", "增益：", "损失：",
+            "拾取到提升：%s%s", "防御", "躲闪", "招架", "格挡", "碾压阈值", "法术命中", "法术暴击",
+            "治疗加成", "伤害加成", "战斗中法力回复（5 秒）", "命中", "暴击", "攻击强度",
+            "装备评判没有你职业的数据。", "评分配置", "根据你的天赋和等级选择。", "在选项中选择。",
+            "总评分", "关键数值", "提醒", "没有缺少附魔。", "缺少 %d 个附魔：", "属性权重",
+            "每点属性的评分，从高到低。",
+            "点击：查看属性权重、关键数值和缺少的附魔，或返回属性。",
+            "物品提示中的评分和结论", "逐项属性的增益和损失", "背包中提升物品的绿色箭头",
+            "拾取提升时发送消息", "配置", "升级：单人或地下城", "单人", "地下城",
+        },
+        koKR = {
+            "장비 판정", "자동 (특성과 레벨)", "장비 판정: 직업이 사용할 수 없습니다.", "점수:", "프로필:", "착용 중.",
+            "양손 무기가 해제됩니다: 주 장비 무기와 비교하세요.", "향상 (%+.1f%s)", "하락 (%+.1f%s)",
+            "착용 중인 것과 비슷합니다.", "%d 레벨 필요.", "생명력 (체력 포함)", "마나 (지능 포함)", "이득:", "손실:",
+            "향상 아이템 획득: %s%s", "방어 숙련", "회피", "무기 막기", "방패 막기", "강타 한계", "주문 적중", "주문 치명타",
+            "추가 치유량", "추가 피해량", "전투 중 마나 회복 (5초)", "적중", "치명타", "전투력",
+            "장비 판정에 직업 데이터가 없습니다.", "점수 프로필", "특성과 레벨로 선택됨.", "옵션에서 선택됨.",
+            "총점", "주요 수치", "알림", "누락된 마법부여 없음.", "마법부여 %d개 누락:", "능력치 가중치",
+            "능력치 1점당 점수, 높은 순.",
+            "클릭: 능력치 가중치, 주요 수치, 누락된 마법부여 보기 또는 능력치로 돌아가기.",
+            "아이템 툴팁에 점수와 판정", "능력치별 이득과 손실", "가방의 향상 아이템에 초록 화살표",
+            "향상 아이템 획득 시 메시지", "프로필", "레벨업: 혼자 또는 던전", "혼자", "던전",
+        },
+        ruRU = {
+            "Оценка экипировки", "Автоматически (таланты и уровень)", "Оценка экипировки: твой класс не может это использовать.", "Оценка:", "Профиль:", "Надето.",
+            "Двуручное оружие будет снято: сравни это с оружием правой руки.", "Улучшение (%+.1f%s)", "Хуже (%+.1f%s)",
+            "Примерно как надетое.", "Требуется уровень %d.", "Здоровье (с выносливостью)", "Мана (с интеллектом)", "Прибавка:", "Потери:",
+            "Получено улучшение: %s%s", "Защита", "Уклонение", "Парирование", "Блок", "Порог сокрушающих ударов", "Меткость заклинаний", "Крит заклинаний",
+            "Бонус исцеления", "Бонус урона", "Восполнение маны в бою (5 с)", "Меткость", "Крит", "Сила атаки",
+            "Для твоего класса нет данных оценки.", "Профиль оценки", "Выбран по талантам и уровню.", "Выбран в настройках.",
+            "Общая оценка", "Ключевые показатели", "Предупреждения", "Все чары на месте.", "Не хватает чар: %d:", "Веса характеристик",
+            "Оценка за единицу каждой характеристики, по убыванию.",
+            "Щелчок: веса характеристик, ключевые показатели и недостающие чары, или назад к характеристикам.",
+            "Оценка и вердикт в подсказках предметов", "Прибавка и потери по каждой характеристике", "Зелёная стрелка на улучшениях в сумках",
+            "Сообщение, когда получаешь улучшение", "Профиль", "Прокачка: в одиночку или в подземельях", "В одиночку", "В подземельях",
+        },
+        jaJP = {
+            "装備判定", "自動（タレントとレベル）", "装備判定：あなたのクラスは使用できません。", "スコア：", "プロファイル：", "装備中。",
+            "両手武器が外れます：メインハンド武器と比べてください。", "改善（%+.1f%s）", "劣化（%+.1f%s）",
+            "装備中のものとほぼ同じ。", "レベル %d が必要。", "体力（スタミナ込み）", "マナ（知性込み）", "増加：", "減少：",
+            "改善アイテムを入手：%s%s", "防御", "回避", "受け流し", "ブロック", "クラッシングブローの閾値", "呪文命中", "呪文クリティカル",
+            "回復ボーナス", "ダメージボーナス", "戦闘中のマナ回復（5秒）", "命中", "クリティカル", "攻撃力",
+            "装備判定にあなたのクラスのデータがありません。", "スコアプロファイル", "タレントとレベルから選択。", "オプションで選択。",
+            "合計スコア", "主要な数値", "注意", "エンチャントの不足なし。", "エンチャントが %d 個不足：", "能力値の重み",
+            "各能力値1ポイントあたりのスコア（高い順）。",
+            "クリック：能力値の重み、主要な数値、不足エンチャントを表示、または能力値に戻る。",
+            "アイテムのツールチップにスコアと判定", "能力値ごとの増減", "バッグの改善アイテムに緑の矢印",
+            "改善アイテム入手時にメッセージ", "プロファイル", "レベル上げ：ソロまたはダンジョン", "ソロ", "ダンジョン",
+        },
+        arAR = {
+            "حكم المعدات", "تلقائي (المواهب والمستوى)", "حكم المعدات: لا تستطيع فئتك استخدامه.", "النقاط:", "الملف:", "مرتدى.",
+            "سيُنزع سلاحك ذو اليدين: قارنه بسلاح لليد الرئيسية.", "تحسين (%+.1f%s)", "أسوأ (%+.1f%s)",
+            "مماثل تقريبًا لما ترتديه.", "يتطلب المستوى %d.", "الصحة (مع التحمل)", "المانا (مع الذكاء)", "مكاسب:", "خسائر:",
+            "حصلت على تحسين: %s%s", "الدفاع", "المراوغة", "الصد", "الحجب", "عتبة الضربات الساحقة", "إصابة التعاويذ", "حرجة التعاويذ",
+            "علاج إضافي", "ضرر إضافي", "استعادة المانا في القتال (5 ث)", "الإصابة", "الحرجة", "قوة الهجوم",
+            "لا يملك حكم المعدات بيانات لفئتك.", "ملف النقاط", "مختار حسب مواهبك ومستواك.", "مختار في الخيارات.",
+            "مجموع النقاط", "أرقام أساسية", "تنبيهات", "لا يوجد سحر ناقص.", "ينقص %d من السحر:", "أوزان الإحصاءات",
+            "النقاط لكل نقطة من كل إحصائية، من الأعلى إلى الأدنى.",
+            "نقرة: أوزان إحصاءاتك وأرقامك الأساسية والسحر الناقص، أو العودة إلى الإحصاءات.",
+            "النقاط والحكم في تلميحات العناصر", "المكاسب والخسائر إحصائية بإحصائية", "سهم أخضر على التحسينات في الحقائب",
+            "رسالة عند الحصول على تحسين", "الملف", "رفع المستوى: منفردًا أو في الزنزانات", "منفردًا", "في الزنزانات",
+        },
+    }
+    for lang, list in pairs(T) do
+        assert(#list == #KEYS, "gear keys " .. lang .. " " .. #list .. "/" .. #KEYS)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+    A("enUS", {
+        ["Gear judge note"] = "Scores every item for your class, spec and level and compares it with what you wear: its tooltip shows the verdict and the stats it gains or loses, a green arrow marks the upgrades in your bags, and the button next to the character sheet's tabs shows your stat weights, key numbers and missing enchants. Turn off Sharpie's Gear Judge if you used it, or the tooltips get both. /ih gear lists what the judge reads.",
+        ["Gear judge credit"] = "Stat weights and leveling curves: Sharpie's Gear Judge by Supersharpie (sharpiesgearjudge.web.app), under the CC BY 4.0 licence, converted for Poulpix UI Immersive (its talent adjustments and leveling-gear blend are not used).",
+    })
+    local NOTES = {
+        frFR = { "Note chaque objet pour ta classe, ta spécialisation et ton niveau, et le compare à ce que tu portes : son infobulle donne le verdict et les stats gagnées ou perdues, une flèche verte marque les améliorations dans tes sacs, et le bouton à côté des onglets de la fiche personnage montre tes poids de stats, tes chiffres clés et tes enchantements manquants. Désactive Sharpie's Gear Judge si tu l'utilisais, sinon les infobulles auront les deux. /ih gear liste ce que le juge lit.",
+            "Poids des stats et courbes de montée en niveau : Sharpie's Gear Judge de Supersharpie (sharpiesgearjudge.web.app), sous licence CC BY 4.0, convertis pour Poulpix UI Immersive (ses ajustements de talents et son mélange avec l'équipement de quête ne sont pas utilisés)." },
+        deDE = { "Bewertet jeden Gegenstand für deine Klasse, Spezialisierung und Stufe und vergleicht ihn mit dem Angelegten: sein Tooltip zeigt das Urteil und die gewonnenen oder verlorenen Werte, ein grüner Pfeil markiert Verbesserungen in den Taschen, und der Knopf neben den Reitern der Charakteransicht zeigt deine Wertgewichte, Kennzahlen und fehlenden Verzauberungen. Schalte Sharpie's Gear Judge aus, falls du es benutzt hast. /ih gear listet, was der Richter liest.",
+            "Wertgewichte und Stufenkurven: Sharpie's Gear Judge von Supersharpie (sharpiesgearjudge.web.app), unter der Lizenz CC BY 4.0, für Poulpix UI Immersive umgewandelt (Talentanpassungen und Questausrüstungsmischung werden nicht verwendet)." },
+        esES = { "Puntúa cada objeto para tu clase, especialización y nivel y lo compara con lo que llevas: su descripción muestra el veredicto y las estadísticas que gana o pierde, una flecha verde marca las mejoras en tus bolsas y el botón junto a las pestañas de la ficha de personaje muestra tus pesos de estadísticas, cifras clave y encantamientos que faltan. Desactiva Sharpie's Gear Judge si lo usabas. /ih gear lista lo que lee el juez.",
+            "Pesos de estadísticas y curvas de subida de nivel: Sharpie's Gear Judge de Supersharpie (sharpiesgearjudge.web.app), con licencia CC BY 4.0, convertidos para Poulpix UI Immersive (sus ajustes de talentos y su mezcla con el equipo de misión no se usan)." },
+        zhCN = { "为你的职业、专精和等级给每件物品评分，并与你所穿的比较：物品提示显示结论以及增减的属性，背包中的提升物品带有绿色箭头，角色面板标签旁的按钮显示你的属性权重、关键数值和缺少的附魔。如果你用过 Sharpie's Gear Judge，请关闭它。/ih gear 列出评判读取的内容。",
+            "属性权重和升级曲线：来自 Supersharpie 的 Sharpie's Gear Judge（sharpiesgearjudge.web.app），CC BY 4.0 许可，已为 Poulpix UI Immersive 转换（未使用其天赋调整和任务装备混合）。" },
+        koKR = { "직업, 전문화, 레벨에 맞춰 모든 아이템에 점수를 매기고 착용 중인 것과 비교합니다: 툴팁에 판정과 얻거나 잃는 능력치가 나오고, 가방의 향상 아이템에 초록 화살표가 붙으며, 캐릭터 정보 탭 옆 버튼으로 능력치 가중치, 주요 수치, 누락된 마법부여를 봅니다. Sharpie's Gear Judge를 썼다면 끄세요. /ih gear 로 판정이 읽는 내용을 봅니다.",
+            "능력치 가중치와 레벨업 곡선: Supersharpie의 Sharpie's Gear Judge (sharpiesgearjudge.web.app), CC BY 4.0 라이선스, Poulpix UI Immersive용으로 변환 (특성 보정과 퀘스트 장비 혼합은 사용하지 않음)." },
+        ruRU = { "Оценивает каждый предмет для твоего класса, специализации и уровня и сравнивает с надетым: подсказка показывает вердикт и прибавку или потери характеристик, зелёная стрелка отмечает улучшения в сумках, а кнопка рядом с вкладками окна персонажа показывает веса характеристик, ключевые показатели и недостающие чары. Выключи Sharpie's Gear Judge, если пользовался им. /ih gear показывает, что читает оценка.",
+            "Веса характеристик и кривые прокачки: Sharpie's Gear Judge от Supersharpie (sharpiesgearjudge.web.app), по лицензии CC BY 4.0, преобразованы для Poulpix UI Immersive (поправки за таланты и смешение с квестовой экипировкой не используются)." },
+        jaJP = { "クラス、専門化、レベルに合わせて各アイテムを採点し、装備中のものと比べます：ツールチップに判定と増減する能力値が表示され、バッグの改善アイテムに緑の矢印が付き、キャラクター画面のタブ横のボタンで能力値の重み、主要な数値、不足エンチャントを表示します。Sharpie's Gear Judge を使っていたらオフにしてください。/ih gear で判定が読む内容を一覧します。",
+            "能力値の重みとレベル上げ曲線：Supersharpie の Sharpie's Gear Judge（sharpiesgearjudge.web.app）、CC BY 4.0 ライセンス、Poulpix UI Immersive 用に変換（タレント補正とクエスト装備の混合は使用していません）。" },
+        arAR = { "يقيّم كل عنصر لفئتك وتخصصك ومستواك ويقارنه بما ترتديه: يعرض تلميحه الحكم والإحصاءات المكتسبة أو المفقودة، ويميز سهم أخضر التحسينات في حقائبك، ويعرض الزر بجانب علامات تبويب نافذة الشخصية أوزان إحصاءاتك وأرقامك الأساسية والسحر الناقص. أوقف Sharpie's Gear Judge إن كنت تستخدمه. /ih gear يسرد ما يقرؤه الحكم.",
+            "أوزان الإحصاءات ومنحنيات رفع المستوى: Sharpie's Gear Judge من Supersharpie (sharpiesgearjudge.web.app)، بترخيص CC BY 4.0، محوّلة لـ Poulpix UI Immersive (لا تُستخدم تعديلات المواهب ولا المزج مع معدات المهام)." },
+    }
+    for lang, n in pairs(NOTES) do A(lang, { ["Gear judge note"] = n[1], ["Gear judge credit"] = n[2] }) end
+    local AV = { frFR = "Évitement et blocage", deDE = "Vermeidung und Blocken", esES = "Evasión y bloqueo", zhCN = "免伤与格挡",
+        koKR = "회피와 막기", ruRU = "Избегание и блок", jaJP = "回避とブロック", arAR = "التفادي والحجب" }
+    for lang, v in pairs(AV) do A(lang, { ["Avoidance and block"] = v }) end
+end
+do
+    local KEYS = { "Hide the red error messages (not ready yet, out of range...)", "Icons of the tabs and buttons",
+        "White (the accent on the selected one)" }
+    local T = {
+        frFR = { "Masquer les messages d'erreur rouges (pas encore disponible, hors de portée...)", "Icônes des onglets et des boutons", "Blanches (l'accent sur celle choisie)" },
+        deDE = { "Rote Fehlermeldungen ausblenden (noch nicht bereit, außer Reichweite...)", "Symbole der Reiter und Knöpfe", "Weiß (Akzent auf dem gewählten)" },
+        esES = { "Ocultar los mensajes de error rojos (aún no disponible, fuera de alcance...)", "Iconos de pestañas y botones", "Blancos (el acento en el elegido)" },
+        zhCN = { "隐藏红色错误信息（尚未就绪、超出范围……）", "标签和按钮的图标", "白色（选中的使用强调色）" },
+        koKR = { "빨간 오류 메시지 숨기기 (아직 준비되지 않음, 사거리 밖...)", "탭과 버튼의 아이콘", "흰색 (선택한 것은 강조색)" },
+        ruRU = { "Скрывать красные сообщения об ошибках (ещё не готово, слишком далеко...)", "Значки вкладок и кнопок", "Белые (выбранный в цвете акцента)" },
+        jaJP = { "赤いエラーメッセージを隠す（まだ使用できない、射程外…）", "タブとボタンのアイコン", "白（選択中はアクセント色）" },
+        arAR = { "إخفاء رسائل الخطأ الحمراء (غير جاهز بعد، خارج المدى...)", "أيقونات علامات التبويب والأزرار", "أبيض (لون التمييز على المختار)" },
+    }
+    for lang, list in pairs(T) do
+        assert(#list == #KEYS, "tools 2 " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+end

@@ -9,8 +9,11 @@ local DARK_FONTS = { "QuestFont", "QuestFontNormalSmall", "QuestFontLeft", "Ques
     "QuestFont_Large", "QuestFont_Shadow_Small", "QuestFont_Super_Huge", "Fancy16Font", "Fancy14Font" }
 local TITLE_FONTS = { QuestTitleFont = true, QuestTitleFontBlackShadow = true, QuestFont_Super_Huge = true }
 local darkBackup = {}
+-- colours read in instances can be secret values: never compare them
+local function Plain(v) return type(v) == "number" and not (type(issecretvalue) == "function" and issecretvalue(v)) end
+H.PlainColor = function(r, g, b) return Plain(r) and Plain(g) and Plain(b) end
 local function IsDark(r, g, b)
-    if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return false end
+    if not H.PlainColor(r, g, b) then return false end
     local mx = math.max(r, g, b)
     return mx < 0.45 or (mx < 0.68 and 0.299 * r + 0.587 * g + 0.114 * b < 0.33)
 end
@@ -66,15 +69,15 @@ H.NO_GOLD = { WorldMapFrame = true, TaxiFrame = true }
 H.goldFs = setmetatable({}, { __mode = "k" })
 H.greenFs = setmetatable({}, { __mode = "k" })
 function H.IsGreen(r, g, b)
-    return type(r) == "number" and type(g) == "number" and type(b) == "number" and r < 0.45 and g > 0.8 and b < 0.45
+    return H.PlainColor(r, g, b) and r < 0.45 and g > 0.8 and b < 0.45
 end
 function H.IsGold(r, g, b)
-    if not (type(r) == "number" and type(g) == "number" and type(b) == "number" and r > 0.75 and g > 0.55 and g < 0.95 and b < 0.35) then
+    if not (H.PlainColor(r, g, b) and r > 0.75 and g > 0.55 and g < 0.95 and b < 0.35) then
         return false
     end
     for _, fn in ipairs({ MenuTitle, Accent }) do
         local ar, ag, ab = fn()
-        if type(ar) == "number" and math.abs(ar - r) < 0.03 and math.abs(ag - g) < 0.03 and math.abs(ab - b) < 0.03 then return false end
+        if H.PlainColor(ar, ag, ab) and math.abs(ar - r) < 0.03 and math.abs(ag - g) < 0.03 and math.abs(ab - b) < 0.03 then return false end
     end
     return true
 end

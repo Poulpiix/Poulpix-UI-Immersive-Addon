@@ -583,6 +583,8 @@ local HELP = {
     "/ih mem [seconds] : measure what our scripts allocate (10 s), then open the report",
     "/ih probe : what this client exposes (also in the report)",
     "/ih windows : every window of the game, dressed or not (to copy)",
+    "/ih stats : where each line of the character sheet's stats takes its tooltip from",
+    "/ih gear : gear judge: profile, weights, stats read from the item under the mouse and the worn items",
     "/ih roll : sample loot roll frame on / off (also with /ih sim)",
     "/ih group [5|10|20|40] : sample group or raid frames on / off (also with /ih sim)",
     "/ih perf [seconds] : time spent in the addon's hooks and timers (10 s): open the slow window meanwhile",

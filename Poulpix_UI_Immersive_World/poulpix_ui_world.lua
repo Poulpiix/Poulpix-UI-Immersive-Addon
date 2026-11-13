@@ -206,15 +206,18 @@ function ns.World_Init()
         end
     end)
 end
-local follow = { last = -1, mmHidden = false, chat = {}, meters = {}, scanAt = 0 }
+local follow = { last = -1, mmHidden = false, chat = {}, meters = {}, scanAt = 0, cur = {} }
 local CHAT_SIDE = { "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton",
     "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton", "FriendsMicroButton" }
 local CHAT_DIMMED = { ChatFrameMenuButton = true, ChatFrameChannelButton = true, QuickJoinToastButton = true,
     FriendsMicroButton = true }
 local METER_NAMES = { "^Details", "^DetailsBaseFrame", "^Skada", "^Recount", "DamageMeter", "^TinyDPS", "^Numeration" }
 local function Typing()
-    local ok, eb = pcall(function() return ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() end)
-    if ok and eb then return true end
+    -- runs every frame: no closure, no table
+    if type(ChatEdit_GetActiveWindow) == "function" then
+        local ok, eb = pcall(ChatEdit_GetActiveWindow)
+        if ok and eb then return true end
+    end
     local e1 = _G.ChatFrame1EditBox
     return e1 and e1.HasFocus and e1:HasFocus() or false
 end
@@ -234,17 +237,149 @@ local function ScanMeters()
     end
     follow.meters = list
 end
+-- The game's group and raid frames fade with the HUD (alpha only: they are protected frames).
+local GROUP_NAMES = { "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager",
+    "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" }
+local function GroupFrames()
+    local list = {}
+    for _, n in ipairs(GROUP_NAMES) do
+        local f = _G[n]
+        if type(f) == "table" and f.SetAlpha then list[#list + 1] = f end
+    end
+    return list
+end
+local listCache = { at = -10 }
+local function GroupHoverFrames()
+    local list = GroupFrames()
+    local pf = _G.PartyFrame
+    if type(pf) == "table" then
+        for i = 1, 4 do
+            local m = rawget(pf, "MemberFrame" .. i)
+            if type(m) == "table" then list[#list + 1] = m end
+        end
+    end
+    return list
+end
+local function ChatHoverFrames()
+    local list = {}
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        list[#list + 1] = _G["ChatFrame" .. i]
+        list[#list + 1] = _G["ChatFrame" .. i .. "Tab"]
+    end
+    list[#list + 1] = _G.GeneralDockManager
+    return list
+end
+-- Mouse over a hidden element: it comes back while the mouse is on it. The mouse has to move onto it
+-- (a cursor left resting where an element sits does not keep it on screen), and nothing happens while
+-- the camera is turned with the mouse.
+local HOVER_HOLD = 1.5
+local HUD_SKIP = { crosshair = true, selfText = true, alerts = true, prompts = true, location = true }
+local hover = { armed = {}, hold = {}, on = {}, at = 0 }
+local function OverAny(list)
+    for _, f in pairs(list) do
+        if type(f) == "table" and f.IsMouseOver then
+            local ok, vis = pcall(f.IsVisible, f)
+            if ok and vis then
+                local ok2, over = pcall(f.IsMouseOver, f)
+                if ok2 and over then return true end
+            end
+        end
+    end
+    return false
+end
+local function HudHoverFrames()
+    local list = {}
+    for key, b in pairs(ns.blocks or {}) do
+        if not HUD_SKIP[key] and type(b) == "table" and rawget(b, "hasContent") ~= false and b.GetParent then
+            local ok, parent = pcall(b.GetParent, b)
+            if ok and (parent == ns.hud or (ns.barsRoot and parent == ns.barsRoot)) then list[#list + 1] = b end
+        end
+    end
+    return list
+end
+local function TurningCamera()
+    if IsMouselooking and IsMouselooking() then return true end
+    if not (IsMouseButtonDown and (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton"))) then return false end
+    local foci = GetMouseFoci and GetMouseFoci()
+    local focus = type(foci) == "table" and foci[1] or (GetMouseFocus and GetMouseFocus())
+    return focus == nil or focus == _G.WorldFrame
+end
+local function Track(id, over, moved, faded, now)
+    if over then
+        if moved and faded then hover.armed[id] = true end
+    elseif hover.armed[id] then
+        hover.armed[id] = nil
+        hover.hold[id] = now + HOVER_HOLD
+    end
+    hover.on[id] = hover.armed[id] or (hover.hold[id] ~= nil and now < hover.hold[id]) or false
+end
+-- the frame lists change rarely (a block shown, a group joined): built again every 2 s, not 20 times a second
+local function HoverLists(now)
+    if now - listCache.at < 2 then return listCache end
+    listCache.at = now
+    listCache.hud = HudHoverFrames()
+    listCache.chat = listCache.chat or ChatHoverFrames()
+    listCache.group = GroupHoverFrames()
+    listCache.groupFade = GroupFrames()
+    return listCache
+end
+local function HoverUpdate(now, hudFactor)
+    if now - hover.at < 0.05 then return end
+    hover.at = now
+    if not (ns.db and ns.db.show.hoverReveal ~= false) or TurningCamera() then
+        wipe(hover.armed)
+        wipe(hover.on)
+        return
+    end
+    local x, y = GetCursorPosition()
+    local moved = hover.x ~= nil and (math.abs(x - hover.x) > 1 or math.abs(y - hover.y) > 1)
+    hover.x, hover.y = x, y
+    local lists = HoverLists(now)
+    Track("hud", OverAny(lists.hud), moved, hudFactor < 0.95, now)
+    Track("chat", OverAny(lists.chat), moved, (follow.cur.chat or 1) < 0.95, now)
+    Track("group", OverAny(lists.group), moved, (follow.cur.group or 1) < 0.95, now)
+    Track("meter", OverAny(follow.meters), moved, (follow.cur.meter or 1) < 0.95, now)
+end
+-- true while the mouse shows the HUD again (read by the visibility rules)
+function ns.Hover_Hud()
+    return hover.on.hud == true
+end
+-- Moves an element's alpha towards the HUD's (or to full while the mouse is on it), at the fade speeds.
+local function Step(id, target, dt)
+    if hover.on[id] then target = 1 end
+    local c = follow.cur[id] or target
+    local g = ns.db.global
+    if c < target then
+        c = math.min(target, c + dt / math.max(g.fadeInTime or 0.3, 0.01))
+    elseif c > target then
+        c = math.max(target, c - dt / math.max(g.fadeOutTime or 0.4, 0.01))
+    end
+    follow.cur[id] = c
+    return c
+end
 function ns.HudFollowers_Fade(force)
     if not ns.db then return end
     local f = ns.HudFactor and ns.HudFactor() or 1
     local typing = Typing()
     local now = GetTime()
+    local dt = math.max(0, math.min(0.5, now - (follow.t or now)))
+    follow.t = now
+    if now - hover.at >= 0.05 then pcall(HoverUpdate, now, f) end
     if now >= follow.scanAt then
         follow.scanAt = now + 3
         pcall(ScanMeters)
         force = true
     end
-    local key = math.floor(f * 50 + 0.5) .. (typing and "t" or "") .. tostring(ns.db.show.chatFade) .. tostring(ns.db.show.meterFade)
+    local s = ns.db.show
+    local chatA = Step("chat", f, dt)
+    local groupA = Step("group", f, dt)
+    local meterA = Step("meter", f, dt)
+    local ca = (s.chatFade ~= false and not typing) and chatA or 1
+    local ga = (s.groupFade ~= false) and groupA or 1
+    local ma = (s.meterFade ~= false) and meterA or 1
+    -- one number for the four rounded alphas (no string built every frame)
+    local key = ((math.floor(f * 50 + 0.5) * 64 + math.floor(ca * 50 + 0.5)) * 64 + math.floor(ga * 50 + 0.5)) * 64
+        + math.floor(ma * 50 + 0.5)
     if key == follow.last and not force then return end
     follow.last = key
     local mm = _G.Minimap
@@ -260,7 +395,6 @@ function ns.HudFollowers_Fade(force)
         follow.mmHidden = false
         pcall(mm.Show, mm)
     end
-    local ca = (ns.db.show.chatFade ~= false and not typing) and f or 1
     for i = 1, (NUM_CHAT_WINDOWS or 10) do
         SetA(_G["ChatFrame" .. i], ca)
         SetA(_G["ChatFrame" .. i .. "Tab"], ca)
@@ -268,8 +402,8 @@ function ns.HudFollowers_Fade(force)
     end
     for _, n in ipairs(CHAT_SIDE) do SetA(_G[n], ca * (CHAT_DIMMED[n] and ns.chatSideAlpha or 1)) end
     SetA(_G.PoulpixUIExtraMasks, ca)
-    local ma = (ns.db.show.meterFade ~= false) and f or 1
     for _, m in ipairs(follow.meters) do SetA(m, ma) end
+    for _, g in ipairs(HoverLists(now).groupFade or GroupFrames()) do SetA(g, ga) end
 end
 local MOVERS = {
     { key = "chatFrame", label = "Chat window", opt = "chatMove", scale = false, hook = true,
@@ -290,7 +424,53 @@ local function LootBox()
 end
 MOVERS[#MOVERS + 1] = { key = "lootRoll", label = "Loot rolls", opt = "lootMove", scale = true, hook = true,
     mover = function() return _G.GroupLootContainer end, ref = LootBox }
+local mvRef
+local function mvPlacing(v) if mvRef then mvRef.placing = v end end
+-- The game's loot roll container is a "managed frame": Blizzard puts it back in the bottom stack
+-- (above the action bars) each time that stack is laid out again, which happens often in a fight,
+-- and we only moved it back a moment later, so it jumped. While we place it, Blizzard leaves it alone.
+-- Taken out of Blizzard's stack, the container can be left with no anchor at all (RemoveManagedFrame
+-- clears its points, and it is not placed again on show): it is then invisible and has no position for
+-- PlaceVia to work from. Pin it to our block whenever that happens.
+local function PinLoot(c)
+    local block = ns.blocks and ns.blocks.lootRoll
+    if not block then return end
+    local ok, n = pcall(c.GetNumPoints, c)
+    if ok and n == 0 then
+        mvPlacing(true)
+        pcall(function()
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", block, "TOPLEFT", 0, 0)
+        end)
+        mvPlacing(false)
+    end
+end
+local lootHooked
+local function TakeLoot(on)
+    local c = _G.GroupLootContainer
+    if type(c) ~= "table" or InCombatLockdown() and select(2, pcall(c.IsProtected, c)) then return end
+    if on and not lootHooked and c.HookScript then
+        lootHooked = true
+        c:HookScript("OnShow", function(self) if self.ignoreFramePositionManager then PinLoot(self) end end)
+    end
+    if on then PinLoot(c) end
+    if on then
+        if c.ignoreFramePositionManager then return end
+        c.ignoreFramePositionManager = true
+        local holder = c.layoutParent or _G.BottomManagedFrameContainer
+        if type(holder) == "table" and holder.showingFrames and holder.showingFrames[c] and holder.RemoveManagedFrame then
+            pcall(holder.RemoveManagedFrame, holder, c)
+        end
+        if c.GetParent and c:GetParent() ~= UIParent then pcall(c.SetParent, c, UIParent) end
+        PinLoot(c)
+    elseif c.ignoreFramePositionManager then
+        c.ignoreFramePositionManager = nil
+        local holder = c.layoutParent
+        if c.IsShown and c:IsShown() and type(holder) == "table" and holder.AddManagedFrame then pcall(holder.AddManagedFrame, holder, c) end
+    end
+end
 local mv = { placing = false, readyAt = nil, hooked = setmetatable({}, { __mode = "k" }), acc = 0, driver = nil, last = {} }
+mvRef = mv
 local function MvOn(e) return ns.db and ns.db.show[e.opt] ~= false end
 local function Rect(f)
     if type(f) ~= "table" or not f.GetLeft then return end
@@ -366,6 +546,7 @@ function ns.Movers_Update()
     local early = not mv.readyAt or GetTime() < mv.readyAt
     local em = _G.EditModeManagerFrame
     local editing = em and em.IsShown and em:IsShown()
+    pcall(TakeLoot, ns.db.show.lootMove ~= false and not editing)
     for _, e in ipairs(MOVERS) do
         local block, d = ns.blocks[e.key], ns.db.blocks[e.key]
         if block and d and type(e.mover()) == "table" and not (early and d.adopt ~= false) then
@@ -446,13 +627,14 @@ function ns.Movers_Init()
         mv.acc = 0.8
         if ev == "PLAYER_ENTERING_WORLD" then pcall(ns.Movers_Update) end
     end)
-    drv:SetScript("OnUpdate", (ns.PerfWrap or function(_, f) return f end)("timer: chat / meter placement", function(_, dt)
+    -- 20 checks a second at most (the placement itself runs every 0.05 s unlocked, 0.1 s at login, 1 s after)
+    ns.Tick.Every("chat / meter placement", 0.05, function(_, dt)
         mv.acc = mv.acc + dt
         local every = (ns.state and ns.state.unlocked) and 0.05 or ((not mv.readyAt or GetTime() < mv.readyAt + 2) and 0.1 or 1)
         if mv.acc < every then return end
         mv.acc = 0
         pcall(ns.Movers_Update)
-    end))
+    end)
     if type(IsLoggedIn) == "function" and IsLoggedIn() and not mv.readyAt then mv.readyAt = GetTime() + 3 end
 end
 function ns.Movers_Ready() mv.readyAt = 0 end

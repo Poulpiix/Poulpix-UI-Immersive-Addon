@@ -267,7 +267,7 @@ local function StyleCharTab(t, glyph)
     local sel = TabSelected(t)
     d.bg:SetVertexColor(0.03, 0.03, 0.03, 0.9)
     SetLines(d.edge, ar, ag, ab, sel and 0.95 or aa)
-    if sel then d.icon:SetVertexColor(ar, ag, ab, 1) else d.icon:SetVertexColor(0.85, 0.85, 0.8, 1) end
+    d.icon:SetVertexColor(ns.GlyphColour(sel))
     if rawget(t, "puiCommTab") then
         local ov = rawget(t, "IconOverlay")
         if (type(ov) == "table" and Call(ov, "IsShown")) or Call(t, "IsEnabled") == false then
@@ -331,10 +331,14 @@ local function CharSheetTabs()
     end
     LayoutCharTabs()
 end
-ns.Skin_CharTabsRefresh = function()
+local tabFlush = CreateFrame("Frame")
+tabFlush:Hide()
+tabFlush:SetScript("OnUpdate", function(self)
+    self:Hide()
     for t, g in pairs(charTab) do pcall(StyleCharTab, t, g) end
     if ns.Skin_QueueCharLists then ns.Skin_QueueCharLists() end
-end
+end)
+ns.Skin_CharTabsRefresh = function() tabFlush:Show() end
 SK.WINDOWS = WINDOWS
 SK.NO_MOVE = NO_MOVE
 SK.SUBPANEL = SUBPANEL

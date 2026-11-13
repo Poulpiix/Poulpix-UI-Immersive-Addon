@@ -11,6 +11,8 @@ do
     local queued = false
     local hookedSet = {}
     local function Goldish(r, g, b)
+        local sv = type(issecretvalue) == "function" and issecretvalue
+        if sv and (sv(r) or sv(g) or sv(b)) then return false end
         return type(r) == "number" and type(g) == "number" and type(b) == "number" and r > 0.85 and g > 0.6 and g < 0.93 and b < 0.35
     end
     local function AtlasHas(f, word)

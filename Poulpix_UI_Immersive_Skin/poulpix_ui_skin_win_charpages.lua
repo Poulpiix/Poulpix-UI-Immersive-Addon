@@ -267,7 +267,35 @@ function H.ThemeRefreshIcon(icon)
     end
 end
 H.aucHooked = setmetatable({}, { __mode = "k" })
+-- The buy confirmation of the auction house: its "price updated" notice is placed above the game's
+-- hidden OK button, whose position is not kept up to date while it is hidden, so the notice landed
+-- on the Buy now and Cancel buttons. It is put back where the game means it, above the buttons. The
+-- dialog has no title, so the title strip of the window theme is left out.
+local function BuyNotice(bd)
+    if not ThemeOn("win") then return end
+    local d = decor[bd]
+    if d then
+        if d.titleBg then pcall(d.titleBg.SetVertexColor, d.titleBg, 0, 0, 0, 0) end
+        if d.titleLine then pcall(d.titleLine.SetVertexColor, d.titleLine, 0, 0, 0, 0) end
+    end
+    local note, buy = rawget(bd, "Notification"), rawget(bd, "BuyNowButton")
+    if type(note) ~= "table" or type(buy) ~= "table" then return end
+    if not (Call(note, "IsShown") and Call(buy, "IsShown")) then return end
+    pcall(function()
+        note:ClearAllPoints()
+        note:SetPoint("BOTTOM", buy, "TOP", 64, 13)
+    end)
+end
 function H.AuctionFix(f)
+    local bd = rawget(f, "BuyDialog")
+    if type(bd) == "table" then
+        if not H.aucHooked[bd] and type(bd.SetState) == "function" then
+            H.aucHooked[bd] = true
+            pcall(hooksecurefunc, bd, "SetState", function(self) pcall(BuyNotice, self) end)
+            if bd.HookScript then pcall(bd.HookScript, bd, "OnShow", function(self) pcall(BuyNotice, self) end) end
+        end
+        pcall(BuyNotice, bd)
+    end
     for _, k in ipairs({ "ItemSellFrame", "CommoditiesSellFrame", "WoWTokenSellFrame" }) do
         local p = rawget(f, k)
         local lbl = type(p) == "table" and rawget(p, "CreateAuctionLabel")
@@ -461,6 +489,8 @@ local function AfterTree(f, opts)
 end
 local function DressWindow(f, opts)
     opts = opts or {}
+    -- a frame already dressed as a tooltip has no window parts (titleBg...): leave it to the tooltip theme
+    if decor[f] and not decor[f].titleBg and not opts.sub then return end
     local on = ThemeOn("win")
     if on and not (H.reshow and opts.done) then
         for _, k in ipairs(ART) do

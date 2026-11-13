@@ -1,14 +1,45 @@
-# Poulpix UI Immersive — What's new  (0.9.90)
+# Poulpix UI Immersive — What's new  (0.9.91)
 
 Changes to the addon, day by day, newest first.
 
 ---
+
+## November 12, 2026 (0.9.91)
+**New**
+- **Red error messages hidden** (on by default, Tools page, "Interface"): "Not ready yet", "Out of range" and the like no longer pile up at the top of the screen; the useful ones stay (bags full, not enough money, quest log full...).
+- **Tab and button icons**: new choice on the Windows page, white (the accent on the selected one) or the class colour, for the tabs of the windows, the character sheet buttons and the menu dock.
+- **Gear judge** (to do without Sharpie's Gear Judge, page "Gear judge" of the options): every item gets a score for your class, spec and level, compared with what you wear.
+  - **Item tooltips**: the score, the profile used, the verdict ("Upgrade +X / +Y %", "Downgrade", "Worn") and the stats gained and lost, health from Stamina and mana from Intellect included. Two rings or trinkets: against the weaker one; a two-hander: against main hand and off hand together; items your class cannot use say so.
+  - **Green arrow** on the upgrades in your bags, and a message when you loot one.
+  - **Character sheet**: the new scales button next to the sheet's tabs swaps the stats for the judge: score profile, total score, key numbers of your role (defense, dodge, parry, block, hit, crit, spell power...), missing enchants, and every stat weight with what the stat does.
+  - **Profile**: picked from your talents and level (leveling solo or in dungeons, then the level-60 profiles), or chosen in the options. `/ih gear` shows what the judge reads.
+  - Stat weights and leveling curves: Sharpie's Gear Judge by Supersharpie (sharpiesgearjudge.web.app), CC BY 4.0, converted for Poulpix.
+- **Junk lists and rules** (to do without Dejunk): the addon now decides what is junk with lists and rules, and sells it at vendors one item at a time.
+  - **Four lists**: to sell and to keep, for all your characters or for this profile. Open them with the list button at the top of the bag window, Shift + click on the "Junk items" element, or the button on the Tools page. Drop an item from your bags on a list to add it, right click a line to remove it, paste item numbers or links to add many at once, Export to copy a list.
+  - **Rules** (Tools page): grey items (on), white weapons and armour, green and blue weapons and armour under an item level, soulbound gear only (on).
+  - **Never sold**: the "to keep" lists, quest items, items of an equipment set, epic items (unless listed) and items without a sell price.
+  - **Safe selling** (on): 12 items at most per visit, so the vendor can buy them back; a chat line says how many were sold and for how much.
+  - **Item tooltips** in your bags say whether the item is junk and why, or which list keeps it. The bag coin, the junk group of the bags and the "Junk items" element follow the same rules; middle click in that element now puts the item on the "to keep" list (the items hidden before are kept items now).
+- **Addon buttons bag on the minimap** (on by default): the buttons of your other addons no longer pile up around the minimap. They go into one bag, opened and closed by a small button in the minimap's top left corner; it closes by itself once you click one of the buttons or anywhere else on the screen (or Escape); unlock the HUD to move that button anywhere on the screen, like any other element. The mail icon now sits in the minimap's bottom right corner and can be moved the same way, in the addon's window style. Their own pins on the map (Questie, GatherMate...) stay on the map, always visible. Turn it off on the "Minimap" page. Their tooltips wear the addon's theme.
+- **Stat tooltips on the character sheet**: hovering a stat of the sheet shows the game's own detailed tooltip, as with the game's sheet (movement speed: run and swim speed, base speeds). New "General" group at the top: health, rage / mana / energy, movement speed. `/ih stats` tells where each line takes its tooltip from.
+**Changed**
+- **New defaults**: a fresh install (or a new profile made from the defaults) starts with the HUD always visible, a dragon on the target frame and the nameplates, no nameplate border, no NPC auras on plates, action bar 3 shown, the data bar, threat in the combat text, target of target, the distance to your target, quest levels and the current zone only in the tracker, the auto features (repair, quick loot, open containers, skip movies, summon pet, delete confirmation filled in, loot feed), gathering skill and quest values in tooltips, the flight timer, a lighter vignette, no clock, no waypoint arrow and no stance reminder, and the elements in new places. Your own settings do not change.
+- **The addon's bags and bank always on**: one window for every bag and the bank in the same style, without an option to turn on (the two boxes of the Bags page are gone). If another bag addon is loaded (Bagnon, AdiBags, ArkInventory, Baganator, BetterBags...), the addon leaves the bags to it.
+- **Junk sold at vendors by default**: the option is on for new profiles and was turned on once for the existing ones (turn it off on the Tools page).
+- **Lighter on your computer**: the addon does much less work every frame. The bars no longer run a timer when nothing moves, and fifteen of the addon's background checks now share one quiet timer instead of each running every frame. Nothing changes on screen. Switching tabs on the character sheet no longer restyles the sheet six times in a row. Your weapon enchants and the quest list of the map are also read with less work.
+- **Smaller saved file**: the window snapshots taken with `/ih mouse` filled almost all of the addon's saved file (3.6 MB out of 3.7 MB), read at every login and written at every logout. Only the 6 latest are kept now, for 3 days, and each one is shorter, so logins and reloads are quicker.
+- **Options window**: a small round bullet before each category name, gold on the open page.
 
 ## November 6, 2026 (0.9.90)
 **New**
 - **Queue icon** (dungeon finder, battlegrounds): its size, its corner on the minimap and its offsets can be set on the "Minimap" page. It is smaller by default and sits in the minimap's corner instead of floating over the map.
 - **Collections icon in the menu dock**: a new icon opens the Collections window (mounts, pets, toys and the Appearances tab for transmog), so it no longer takes the game's menu to reach it.
 - **Zones on the flight map**: the flight master map now shows the world map of the continent, with its zone borders, under the flight points. Hovering a zone lights it up and shows its name and level range.
+- **Distance to your target and focus**: finer steps (the game's ranges of many items are now used on top of your spells), and the exact distance for your group members outside instances. The game does not give the exact distance of other units to addons.
+- **Friendly nameplates in dungeons, raids and battlegrounds**: the game locks them for every addon, so instead of the game's grey bars your allies now show their name only, in the addon's font and class colours (friendly NPC plates off there), like EllesmereUI does. Choose "names only", "hidden" or "the game's plates" in Nameplates > Friendly players. Back to normal outside.
+- **Breath bar**: breath under water, fatigue in deep water and feign death now use a bar in the addon's style: a brush bar on its brush background by default, a colour per timer, name and time left, movable like the other elements. The game's own grey bar is hidden while it is on. Options in "Waypoints & world" > Breath bar: on, width, bar height, bar shape (same choices as the health bar), the three colours, move; its background is chosen with the other elements in "Visibility and appearance".
+- **Group and raid frames fade with the HUD**: when the HUD hides (in flight, while moving, in towns), the group and raid frames now go with it instead of staying on screen. They come back with the HUD and stay on screen in combat. Option on the "Group and raid" page.
+- **Hidden elements come back under the mouse**: move the mouse onto a hidden element (the HUD, the chat, the group and raid frames, the damage meter) and it shows again while the mouse is on it, then fades a moment after the mouse leaves. A cursor left resting where an element sits does not keep it on screen, and turning the camera with the mouse does nothing. Option in "Visibility and appearance" > Visibility rules.
 
 **Fixed**
 - **Nameplates**: a plate no longer shows up huge across the screen now and then. While the game is still placing or resizing a plate, ours stays hidden instead of being drawn at a wrong size, and its size is checked every frame.
@@ -19,6 +50,20 @@ Changes to the addon, day by day, newest first.
 - **Quest rewards**: the reward you pick when turning in a quest now gets a golden glow around its frame, so you can see which one is selected before you click Complete Quest.
 - **Collections window**: its tabs (mounts, pets, toys, appearances) now sit in a row above the window, like the tabs of the character sheet and the social window, instead of a column on the right side.
 - **Flight map**: the map of the flight paths window is visible again instead of a flat grey panel with only the flight points on it.
+- **Lua errors in instances**: hovering units, objects or action buttons in a dungeon no longer floods the error window about "secret" values. The tooltip and window theme no longer compare text colours that the game hides from addons there.
+- **Bank**: the addon's bank window shows the button to buy the next bag slot (bank tab) again, with its price, and the locked slots show their padlock. The bag slots row no longer starts with the bank itself and places or takes bags in the right slots.
+- **Buying a bank bag slot**: the addon is no longer blocked ("blocked because of an action only the Blizzard UI can use") when you confirm the purchase; the addon's buy button now presses the game's own buy button.
+- **Free slots in the bank**: the count of empty slots (and the "Free slots" total) matches the game's bank again; it also counted old bank containers that do not exist on this client.
+- **Your buffs out of combat**: hovering a buff shows its tooltip again (over the whole line in "Bars" style: icon, name and bar), like your debuffs. Right click still removes the buff.
+- **Buff tooltips during a fight**: they now take the addon's tooltip theme instead of the game's gold frame.
+- **Quest and item links in the chat**: clicking a link no longer shows the error "dress ItemRefTooltip failed"; the link's tooltip keeps the addon's tooltip theme.
+- **Check boxes in the group finder** (list of zones and dungeons): ticking a box fills it again, so you can see what is selected.
+- **Loot rolls**: the roll window (need / greed) no longer jumps away for a moment during a fight; it stays where you placed it.
+- **Friendly nameplates after a dungeon**: leaving a dungeon, raid or battleground, your allies' plates sometimes stayed in the game's own look (grey bars with the level). The addon now notices those plates and has the game make them again, so they come back in the addon's style a moment after the loading screen.
+- **Auction house purchase window**: when the price is updated before you buy, the notice no longer sits on the Buy now and Cancel buttons; it is shown above them. The window also lost an empty title strip at its top.
+- **Text fields in confirmation windows**: the field where you type (adding a guild member, naming something…) no longer shows the game's dark box inside the addon's box.
+- **Buffs of a group member**: the small window showing a group member's (or pet's) buffs and debuffs when the mouse is on the game's party frames now takes the addon's colours (dark background, border in your accent colour).
+- **World map with OpenMap**: the map can be dragged by its title bar every time again. OpenMap moves the map itself and puts back its own saved place, so each step of the addon's drag was undone and the map only moved when the grab landed on OpenMap's part of the title bar. With OpenMap on, the addon now leaves moving the map to it.
 
 ## October 23, 2026 (0.9.89)
 **New**

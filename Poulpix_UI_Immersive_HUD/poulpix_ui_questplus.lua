@@ -308,10 +308,7 @@ function ns.QuestPlus_Init()
         else pcall(OnEvent, event) end
     end)
     local acc = 0
-    ev:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.5 then return end
-        acc = 0
+    ns.Tick.Every("questplus:ev", 0.5, function(_, dt)
         if pendingLog then pendingLog = false; pcall(ns.QuestPlus_Progress) end
         if pendingZone then pendingZone = false; pcall(ns.QuestPlus_ZoneTrack) end
     end)

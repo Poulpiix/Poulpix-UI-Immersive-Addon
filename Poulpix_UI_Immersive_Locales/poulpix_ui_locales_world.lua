@@ -1541,3 +1541,69 @@ do
         A(lang, t)
     end
 end
+do
+    local KEYS = { "Gather the addon buttons in a bag (a small button on the minimap opens it)", "Addon buttons",
+        "Click: show or hide the buttons of your addons.", "No addon buttons" }
+    local T = {
+        frFR = { "Ranger les icônes d'addons dans un conteneur (un petit bouton sur la minicarte l'ouvre)", "Icônes d'addons",
+            "Clic : affiche ou cache les icônes de tes addons.", "Aucune icône d'addon" },
+        deDE = { "Addon-Symbole in einem Behälter sammeln (ein kleiner Knopf an der Minikarte öffnet ihn)", "Addon-Symbole",
+            "Klick: Symbole deiner Addons zeigen oder verbergen.", "Keine Addon-Symbole" },
+        esES = { "Agrupar los iconos de addons en un contenedor (un pequeño botón en el minimapa lo abre)", "Iconos de addons",
+            "Clic: muestra u oculta los iconos de tus addons.", "Ningún icono de addon" },
+        zhCN = { "将插件按钮收纳到一个容器中（小地图上的小按钮打开它）", "插件按钮", "点击：显示或隐藏你的插件按钮。", "没有插件按钮" },
+        koKR = { "애드온 버튼을 보관함에 모으기 (미니맵의 작은 버튼으로 열기)", "애드온 버튼", "클릭: 애드온 버튼을 표시하거나 숨깁니다.", "애드온 버튼 없음" },
+        ruRU = { "Собрать кнопки аддонов в контейнер (его открывает маленькая кнопка на миникарте)", "Кнопки аддонов",
+            "Щелчок: показать или скрыть кнопки ваших аддонов.", "Нет кнопок аддонов" },
+        jaJP = { "アドオンのボタンを入れ物にまとめる（ミニマップの小さなボタンで開く）", "アドオンのボタン",
+            "クリック：アドオンのボタンを表示または非表示。", "アドオンのボタンはありません" },
+        arAR = { "جمع أزرار الإضافات في حاوية (يفتحها زر صغير على الخريطة المصغرة)", "أزرار الإضافات",
+            "نقرة: إظهار أزرار إضافاتك أو إخفاؤها.", "لا توجد أزرار إضافات" },
+    }
+    for lang, list in pairs(T) do
+        assert(#list == #KEYS, "minimap bag " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+end
+do
+    local KEYS = { "Unlock the HUD to move this button.", "Put the bag button back on the minimap", "Mail icon",
+        "Put the mail icon back on the minimap" }
+    local T = {
+        frFR = { "Déverrouille le HUD pour déplacer ce bouton.", "Remettre le bouton du conteneur sur la minicarte", "Icône du courrier", "Remettre l'icône du courrier sur la minicarte" },
+        deDE = { "Entsperre das HUD, um diesen Knopf zu verschieben.", "Knopf des Behälters zurück auf die Minikarte", "Post-Symbol", "Post-Symbol zurück auf die Minikarte" },
+        esES = { "Desbloquea el HUD para mover este botón.", "Devolver el botón del contenedor al minimapa", "Icono del correo", "Devolver el icono del correo al minimapa" },
+        zhCN = { "解锁 HUD 即可移动此按钮。", "将容器按钮放回小地图", "邮件图标", "将邮件图标放回小地图" },
+        koKR = { "HUD 잠금을 해제하면 이 버튼을 옮길 수 있습니다.", "보관함 버튼을 미니맵으로 되돌리기", "우편 아이콘", "우편 아이콘을 미니맵으로 되돌리기" },
+        ruRU = { "Разблокируй HUD, чтобы переместить эту кнопку.", "Вернуть кнопку контейнера на миникарту", "Значок почты", "Вернуть значок почты на миникарту" },
+        jaJP = { "HUD のロックを解除するとこのボタンを動かせます。", "入れ物のボタンをミニマップに戻す", "メールのアイコン", "メールのアイコンをミニマップに戻す" },
+        arAR = { "ألغِ قفل الواجهة لتحريك هذا الزر.", "إعادة زر الحاوية إلى الخريطة المصغرة", "أيقونة البريد", "إعادة أيقونة البريد إلى الخريطة المصغرة" },
+    }
+    for lang, list in pairs(T) do
+        assert(#list == #KEYS, "minimap bag move " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+end
+do
+    -- character sheet, "General" category (used when the game has no string of its own)
+    local KEYS = { "General", "Health", "Power", "Movement speed" }
+    local T = {
+        frFR = { "Général", "Vie", "Puissance", "Vitesse (déplacement)" },
+        deDE = { "Allgemein", "Gesundheit", "Kraft", "Bewegungstempo" },
+        esES = { "General", "Salud", "Poder", "Velocidad de movimiento" },
+        zhCN = { "综合", "生命值", "能量", "移动速度" },
+        koKR = { "일반", "생명력", "자원", "이동 속도" },
+        ruRU = { "Общее", "Здоровье", "Ресурс", "Скорость передвижения" },
+        jaJP = { "全般", "体力", "パワー", "移動速度" },
+        arAR = { "عام", "الصحة", "الطاقة", "سرعة الحركة" },
+    }
+    for lang, list in pairs(T) do
+        assert(#list == #KEYS, "sheet general " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+end

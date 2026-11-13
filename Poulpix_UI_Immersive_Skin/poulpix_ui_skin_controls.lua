@@ -510,9 +510,25 @@ local function DressCheck(b)
         end
         d.state = State
         if ns.HSF then
-            for _, m in ipairs({ "SetChecked", "Enable", "Disable", "SetEnabled" }) do pcall(ns.HSF, b, m, State) end
+            -- a hidden box (the chat settings, a closed window) is set again often by the game: its look
+            -- waits for OnShow (hooked below)
+            local function StateIfShown()
+                if Call(b, "IsVisible") then State() end
+            end
+            for _, m in ipairs({ "SetChecked", "Enable", "Disable", "SetEnabled" }) do pcall(ns.HSF, b, m, StateIfShown) end
+            -- some lists (group finder activities) swap the check texture on every refresh: keep it hidden
+            for _, m in ipairs({ "SetCheckedTexture", "SetDisabledCheckedTexture" }) do
+                pcall(ns.HSF, b, m, function()
+                    if not ThemeOn("win") then return end
+                    for t in pairs(StateTextures(b)) do Fade(t) end
+                    State()
+                end)
+            end
         end
         pcall(b.HookScript, b, "OnClick", State)
+        -- PostClick too: lists that build their rows again replace OnClick with SetScript, which drops
+        -- the OnClick hook, and a click toggles the box without calling SetChecked
+        pcall(b.HookScript, b, "PostClick", State)
         pcall(b.HookScript, b, "OnShow", State)
     end
     local on = ThemeOn("win")
@@ -678,6 +694,16 @@ local function DressEdit(e)
         local layer = Call(t, "GetDrawLayer")
         if not Has(k, { "icon", "coin", "money", "gold", "silver", "copper" })
             and (layer == "BACKGROUND" or Has(k, { "left", "right", "middle", "mid" })) then Fade(t) end
+    end
+    -- recent edit boxes (the static popups' text field) draw their box with a NineSlice child frame:
+    -- left as it was, it made a second box inside ours
+    for _, key in ipairs({ "NineSlice", "Border" }) do
+        local box = rawget(e, key)
+        if type(box) == "table" and box ~= e and not ours[box] and box.GetRegions then
+            for _, t in ipairs(Pack(box, "GetRegions")) do
+                if type(t) == "table" and TypeOf(t) == "Texture" and not ours[t] then Fade(t) end
+            end
+        end
     end
     d.bg:SetVertexColor(0.03, 0.03, 0.03, 0.9)
     local ar, ag, ab = Accent()

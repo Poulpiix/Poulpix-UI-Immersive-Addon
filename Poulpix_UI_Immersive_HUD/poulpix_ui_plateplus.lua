@@ -83,9 +83,30 @@ local function HarmHelp(sp)
     end
     return P(IsHarmfulSpell, sp.name), P(IsHelpfulSpell, sp.name)
 end
+-- Items whose "use" has a target range: checking them on a unit gives more steps between your spell
+-- ranges (the item need not be in your bags). Their real range is read from the game at run time, so an
+-- item missing from this client is simply skipped.
+local RANGE_ITEMS = {
+    harm = { 835, 4941, 18904, 7734, 10645, 13289, 2091, 3434, 4390, 4380, 10514, 16040, 10830, 17202, 21038 },
+    help = { 1251, 2581, 3530, 3531, 6450, 6451, 8544, 8545, 14529, 14530, 21519, 1180, 1478, 954, 955, 1181, 17202 },
+}
+local itemsPending
+local function ItemRange(id)
+    if not (C_Item and C_Item.GetItemSpell) then return nil end
+    local _, spellID = P(C_Item.GetItemSpell, id)
+    if not Num(spellID) then
+        if C_Item.RequestLoadItemDataByID then P(C_Item.RequestLoadItemDataByID, id) end
+        itemsPending = true
+        return nil
+    end
+    local r = MaxRange(spellID)
+    if Num(r) and r > 0 then return r end
+    return nil
+end
 local function Ranges()
-    if ranges then return ranges end
-    ranges = { harm = {}, help = {} }
+    if ranges and not (itemsPending and Now() - (ranges.at or 0) > 5) then return ranges end
+    itemsPending = false
+    ranges = { harm = {}, help = {}, at = Now() }
     local seenR = { harm = {}, help = {} }
     for _, sp in ipairs(BookSpells()) do
         local maxR = MaxRange(sp.id)
@@ -101,25 +122,51 @@ local function Ranges()
             end
         end
     end
-    for _, l in pairs(ranges) do table.sort(l, function(a, b) return a[1] < b[1] end) end
+    for kind, ids in pairs(RANGE_ITEMS) do
+        for _, id in ipairs(ids) do
+            local r = ItemRange(id)
+            if r and not seenR[kind][r] then
+                seenR[kind][r] = true
+                local l = ranges[kind]
+                l[#l + 1] = { r, nil, nil, item = id }
+            end
+        end
+    end
+    for _, l in pairs(ranges) do if type(l) == "table" then table.sort(l, function(a, b) return a[1] < b[1] end) end end
     return ranges
 end
 function ns.PlatePlus_ResetRanges() ranges = nil end
 local function InRange(e, unit)
     local r
-    if C_Spell and C_Spell.IsSpellInRange then r = P(C_Spell.IsSpellInRange, e[3], unit)
+    if e.item then
+        local f = (C_Item and C_Item.IsItemInRange) or rawget(_G, "IsItemInRange")
+        r = f and P(f, e.item, unit)
+    elseif C_Spell and C_Spell.IsSpellInRange then r = P(C_Spell.IsSpellInRange, e[3], unit)
     else r = P(IsSpellInRange, e[2], unit) end
     if r == true or r == 1 then return true end
     if r == false or r == 0 then return false end
     return nil
 end
 local INTERACT = { { 3, 10 }, { 2, 11 }, { 4, 28 } }
+-- exact distance, only for your group members outside instances (the game gives their position)
+local function Exact(unit)
+    if not (UnitPosition and (P(UnitInParty, unit) or P(UnitInRaid, unit))) then return nil end
+    local y1, x1, _, m1 = P(UnitPosition, "player")
+    local y2, x2, _, m2 = P(UnitPosition, unit)
+    if not (Num(y1) and Num(x1) and Num(y2) and Num(x2)) or m1 ~= m2 then return nil end
+    return math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+end
 local function Distance(unit)
+    local exact = Exact(unit)
+    if exact then return nil, nil, exact end
     local hostile = P(UnitCanAttack, "player", unit) and true or false
     local list = Ranges()[hostile and "harm" or "help"]
+    local fightNow = InCombatLockdown and InCombatLockdown()
     local lo, hi
     for _, e in ipairs(list) do
-        local r = InRange(e, unit)
+        -- items on a friendly unit are not allowed during a fight: skip them there
+        local r
+        if not (e.item and fightNow and not hostile) then r = InRange(e, unit) end
         if r == true then
             if not hi or e[1] < hi then hi = e[1] end
         elseif r == false then
@@ -139,8 +186,9 @@ local function Distance(unit)
     return lo, hi
 end
 function ns.PlatePlus_Distance(unit) return Distance(unit) end
-local function DistanceText(lo, hi)
+local function DistanceText(lo, hi, exact)
     local yd = T("yd")
+    if exact then return math.floor(exact + 0.5) .. " " .. yd end
     if hi and lo then return lo .. "-" .. hi .. " " .. yd end
     if hi then return "< " .. hi .. " " .. yd end
     if lo then return "> " .. lo .. " " .. yd end
@@ -398,10 +446,7 @@ function ns.PlatePlus_Init()
         ranges, kickCache = nil, nil
     end)
     local acc = 0
-    ev:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.2 then return end
-        acc = 0
+    ns.Tick.Every("plateplus:ev", 0.2, function(_, dt)
         local c = C()
         if c.distTarget or c.distFocus or rawget(distTexts, "target") or rawget(distTexts, "focus") then ns.PlatePlus_UpdateDistances() end
     end)
@@ -421,12 +466,17 @@ function ns.PlatePlus_Diag()
     out[#out + 1] = "ranges harmful: " .. (#r.harm > 0 and L(r.harm) or "none") .. " | helpful: " .. (#r.help > 0 and L(r.help) or "none")
     out[#out + 1] = "spellbook spells read: " .. #BookSpells() .. " | C_Spell.IsSpellInRange: " .. tostring(C_Spell and C_Spell.IsSpellInRange ~= nil)
     if UnitExists("target") then
-        local lo, hi = Distance("target")
+        local lo, hi, exact = Distance("target")
         local list = r[P(UnitCanAttack, "player", "target") and "harm" or "help"]
         local each = {}
-        for _, e in ipairs(list) do each[#each + 1] = e[1] .. ":" .. tostring(InRange(e, "target")) end
-        out[#out + 1] = string.format("target: distance %s (lo %s hi %s), in range %s",
-            DistanceText(lo, hi), tostring(lo), tostring(hi), table.concat(each, " "))
+        local fightNow = InCombatLockdown and InCombatLockdown()
+        for _, e in ipairs(list) do
+            if not (e.item and fightNow) then
+                each[#each + 1] = e[1] .. (e.item and ("(item " .. e.item .. ")") or "") .. ":" .. tostring(InRange(e, "target"))
+            end
+        end
+        out[#out + 1] = string.format("target: distance %s (lo %s hi %s exact %s), in range %s",
+            DistanceText(lo, hi, exact), tostring(lo), tostring(hi), tostring(exact), table.concat(each, " "))
         local k, cd, usable = KickState()
         out[#out + 1] = "interrupt: " .. tostring(k and k.name) .. " cd " .. tostring(cd) .. " usable " .. tostring(usable)
     else

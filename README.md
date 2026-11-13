@@ -41,9 +41,10 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 
 ### Bags and bank
 
-*   The addon’s own bags: all your bags in one window, items sorted into categories or in a list, search, sorting, item level, quality borders.
+*   The addon’s own bags, always on: all your bags in one window, items sorted into categories or in a list, search, sorting, item level, quality borders. If another bag addon is loaded (Bagnon, AdiBags, Baganator…), the addon leaves the bags to it.
 *   Bank in the same style, your equipped bags and bank bag slots, the bags and gold of all your characters.
-*   Quick actions to disenchant or pick a lock in one click, junk sold at vendors, a junk items window to clean your bags.
+*   Quick actions to disenchant or pick a lock in one click.
+*   Junk: four lists, to sell and to keep, for all your characters or for one profile (drop an item on a list, or paste item numbers), and rules (grey items, white gear, green and blue gear under an item level, soulbound gear only). Sold at vendors one item at a time, 12 at most per visit so the vendor can buy them back; quest items, equipment sets and epics are never sold. Item tooltips say why an item is junk or which list keeps it. The list button in the bag window opens the lists.
 
 ### Tools
 
@@ -51,6 +52,16 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Loot feed with gold per hour.
 *   Automations: repair, sell junk, fast looting, cinematics skipped, “Train all” button, clams and boxes opened, companion pet summoned again…
 *   One-key fishing, the skill needed in herb and ore tooltips, shorter stat lines on items, the best quest reward marked with a coin.
+*   Red error messages (“Not ready yet”, “Out of range”…) hidden, the useful ones kept (bags full, not enough money, quest log full…).
+*   Minimap: other addons’ buttons gathered in one bag, opened by a small button on the minimap that closes by itself; their map pins stay on the map. The bag button and the mail icon move like any other element.
+
+### Gear judge
+
+*   A score of every item for your class, spec and level, picked from your talents (leveling solo or in dungeons, then the level 60 profiles), or chosen by hand.
+*   Item tooltips: score, verdict against what you wear (“Upgrade +X / +Y %”, “Downgrade”, “Worn”) and the stats gained and lost. Rings, trinkets and two-handed weapons compared the right way.
+*   A green arrow on the upgrades in your bags and a message when you loot one.
+*   On the character sheet, a scales button swaps the stats for the judge: total score, key numbers of your role, missing enchants and every stat weight with what the stat does.
+*   Stat weights and leveling curves from Sharpie's Gear Judge by Supersharpie (https://sharpiesgearjudge.web.app), CC BY 4.0, converted for this addon.
 
 ### Quests
 
@@ -62,12 +73,14 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Waypoint: a discreet diamond on screen with distance and arrival time. Ctrl + click on the map or your tracked quest.
 *   Flight timer that learns how long each flight lasts.
 *   Flight master map drawn on the continent map with its zone borders: hover a zone to light it up and see its name and level range.
+*   Breath bar (breath, fatigue, feign death) in the addon's bar style, movable like the other elements.
 *   Zone levels on the continent maps, flight masters and dungeon entrances on every map, coordinates, map fading while you move.
 
 ### Blizzard windows, restyled
 
 *   Brush-painted background (13 styles) or flat dark background, set window by window, with your class colour as the accent.
-*   Three-column character sheet: equipment, model and every stat at a glance.
+*   Three-column character sheet: equipment, model and every stat at a glance, with the game’s own detailed tooltip on each stat and a General group (health, power, movement speed).
+*   Window tabs, character sheet buttons and menu dock icons in white or in your class colour.
 *   Professions, quest log and map, contacts, guild, calendar, game options, loot rolls, tooltips (with a brush-stroke health bar)…
 *   The addon’s own spellbook in the old layout and a macro editor, if you want them instead of the game’s.
 *   Chat kept after a reload, with tabs in the addon’s look. The game’s damage meter in the theme, without touching its data.
@@ -79,7 +92,7 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Location reveal: the zone name appears in spaced capitals between two golden lines.
 *   Animated effects from the game on any element, triggered by conditions (low health, aggro, missing buff, spell ready, critical hit…).
 *   Vignette, red pulse at low health.
-*   Chat, minimap and damage meter fade out with the HUD.
+*   Chat, minimap, damage meter and group frames fade out with the HUD; a hidden element comes back when the mouse passes over it.
 
 ### Customisation
 
@@ -92,7 +105,8 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 ### Compatibility
 
 *   Built for WoW Forever (Classic client 1.60.1).
-*   No libraries required. Works with Questie, TomTom, Baganator and other addons’ minimap buttons.
+*   No libraries required. Works with Questie, TomTom, GatherMate, OpenMap and other addons’ minimap buttons.
+*   Does the work of Dejunk and Sharpie's Gear Judge: you can turn them off.
 
 ### Troubleshooting
 

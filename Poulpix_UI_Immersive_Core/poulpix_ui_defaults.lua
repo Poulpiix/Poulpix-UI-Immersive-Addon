@@ -111,11 +111,12 @@ ns.defaults = {
         swing = false, swingOff = true, swingRanged = true, swingText = true, swingRowH = 6, swingHold = 1.5,
         fiveSec = false, manaTick = true, costPreview = false, druidMana = false, druidManaH = 3,
         petHappy = true, uprank = false, callTotems = true },
-    travel = { flight = false, flightBarH = 4, zoneLevels = false, flightPins = false, dungeonPins = false,
+    travel = { flight = false, flightBarH = 4, mirror = true, mirrorBarH = 8, zoneLevels = false, flightPins = false, dungeonPins = false,
         pinSize = 16, mapFade = false, behindMap = false },
     auto = { lootFeed = false, lootTime = 6, lootUp = false, lootMoney = true, lootMinQuality = 0, goldHour = false,
-        junk = false, junkWhite = false, junkLowSpace = false, junkFree = 4, junkRows = 5,
-        repair = false, sellJunk = false, quickLoot = false, gossip = false, deleteText = false, skipMovies = false,
+        junk = false, junkLowSpace = false, junkFree = 4, junkRows = 5,
+        junkGrey = true, junkWhiteGear = false, junkLowGear = false, junkLowIlvl = 30, junkBoundOnly = true, junkSafe = true,
+        repair = false, sellJunk = true, hideErrors = true, quickLoot = false, gossip = false, deleteText = false, skipMovies = false,
         trainAll = false, openContainers = false, petSummon = false, fps = false, mapCoords = false },
     tools = { fishDouble = false, fishLure = false, fishReel = true, fishSounds = false, gatherSkill = false, shortStats = false,
         questValue = false },
@@ -149,6 +150,7 @@ ns.defaults = {
         fcast     = { shape = "gradient" },
         plateCast = { shape = "gradient" },
         kick      = { shape = "gradient" },
+        mirror    = { shape = "brush_dry" },
     },
     barLayout = {
         bar1   = { buttons = 12, perRow = 12, orientation = "horizontal", hDir = "right", vDir = "down", shape = "square" },
@@ -162,7 +164,7 @@ ns.defaults = {
         stance = { buttons = 10, perRow = 10, orientation = "horizontal", hDir = "right", vDir = "down", shape = "square" },
         pet    = { buttons = 10, perRow = 10, orientation = "horizontal", hDir = "right", vDir = "down", shape = "square" },
     },
-    menu = { accent = "class" },
+    menu = { accent = "class", icons = "white" },
     minimapShape = { shape = "square", height = 70 },
     queueIcon = { size = 24, corner = "BOTTOMRIGHT", x = -2, y = 24 },
     dock = { shape = "square", ratio = 1.5, alignMap = true, plain = true },
@@ -171,7 +173,7 @@ ns.defaults = {
         grow = { cdEssential = "down", cdUtility = "down", cdBuffs = "down" } },
     brush = { elements = "paint", windows = "paint", camera = "paint", tooltips = "paint", tooltipsOwn = true, plates = "none", by = {}, byWin = {} },
     layers = { tcast = 3, tbuffs = 3, tdebuffs = 3, pbuffs = 3, pdebuffs = 3, location = 1, icon = 2, micro = 2, bags = 2, target = 3, focus = 3, fcast = 3, fbuffs = 3, fdebuffs = 3, player = 3, power = 3, cast = 3, minimap = 3,
-        clock = 3, quest = 3, prompts = 3, xp = 3, bar1 = 3, bar2 = 3, bar3 = 3, bar4 = 3, bar5 = 3, bar6 = 3, bar7 = 3, bar8 = 3, stance = 3, pet = 3, threat = 3, swing = 3, callTotems = 3, flight = 2, lootFeed = 2, junk = 2, fps = 2, kick = 3, dataBar = 2, selfText = 3, alerts = 4, mobility = 3, crosshair = 3, groupBadge = 3, tot = 3, petHp = 3, combo = 3 },
+        clock = 3, quest = 3, prompts = 3, xp = 3, bar1 = 3, bar2 = 3, bar3 = 3, bar4 = 3, bar5 = 3, bar6 = 3, bar7 = 3, bar8 = 3, stance = 3, pet = 3, threat = 3, swing = 3, callTotems = 3, flight = 2, mirror = 3, lootFeed = 2, junk = 2, fps = 2, kick = 3, dataBar = 2, selfText = 3, alerts = 4, mobility = 3, crosshair = 3, groupBadge = 3, tot = 3, petHp = 3, combo = 3 },
     plateCast = { pos = "below", width = 100, height = 3, x = 0, y = 0, text = true, textPos = "below", textX = 0, textY = 0 },
     plateSize = { width = 110, height = 6 },
     combo = { shape = "flat", width = 12, height = 4, gap = 3, x = 0, y = 0, pos = "below" },
@@ -217,6 +219,8 @@ ns.defaults = {
         skinGroup = true,
         chatFade = true,
         meterFade = true,
+        groupFade = true,
+        hoverReveal = true,
         chatMove = true,
         meterMove = true,
         groupMove = true,
@@ -249,6 +253,7 @@ ns.defaults = {
         bags = true,
         classIcon = true,
         minimapButtons = false,
+        minimapBag = true,
         plateCast = true,
         plateClass = true,
         targetGuild = true,
@@ -257,6 +262,7 @@ ns.defaults = {
         platePower = false,
         plateBuffs = true,
         plateBuffsNPC = true,
+        friendlyInstance = "names",
         plateDebuffs = true,
         plateDebuffsNPC = true,
         barMasks = true,
@@ -318,6 +324,9 @@ ns.defaults = {
         castKickReady  = { 0.30, 0.78, 0.36, 1 },
         castKickLater  = { 0.86, 0.34, 0.28, 1 },
         trail          = { 1.00, 0.92, 0.80, 0.55 },
+        mirrorBreath   = { 0.25, 0.60, 1.00, 1 },
+        mirrorFatigue  = { 1.00, 0.85, 0.10, 1 },
+        mirrorFeign    = { 1.00, 0.70, 0.00, 1 },
         icon           = { 0.95, 0.85, 0.55, 1 },
         menuBg         = { 0.055, 0.052, 0.048, 0.97 },
         menuInset      = { 0.03, 0.03, 0.03, 0.6 },
@@ -341,8 +350,10 @@ ns.defaults = {
         bl = { size = 0.25, intensity = 0.6 },
         br = { size = 0.25, intensity = 0.6 },
     },
+    -- gear judge (poulpix_ui_gear.lua)
+    gear = { on = true, tooltip = true, details = true, arrows = true, loot = true, profile = "auto", context = "solo", sheet = false },
     bags = {
-        enabled = false,
+        enabled = true,
         view = "category",
         listRow = 22,
         listWidth = 320,
@@ -406,6 +417,7 @@ ns.defaults = {
         swing      = { point = "CENTER",   x = 0,    y = -312, scale = 1, width = 200, height = 6 },
         callTotems = { point = "BOTTOM",   x = 0,    y = 176,  scale = 1, width = 230, height = 38 },
         flight     = { point = "TOP",      x = 0,    y = -110, scale = 1, width = 260, height = 30 },
+        mirror     = { point = "TOP",      x = 0,    y = -150, scale = 1, width = 220, height = 22 },
         lootFeed   = { point = "CENTER",   x = 330,  y = -60,  scale = 1, width = 220, height = 60 },
         junk       = { point = "BOTTOMRIGHT", x = -60, y = 320, scale = 1, width = 220, height = 40 },
         fps        = { point = "TOPLEFT",  x = 12,   y = -10,  scale = 1, width = 80,  height = 16 },
@@ -420,8 +432,12 @@ ns.defaults = {
         chatFrame   = { point = "BOTTOMLEFT", x = 34, y = 40,  scale = 1, width = 430, height = 120, adopt = true },
         damageMeter = { point = "TOPLEFT", x = 260, y = -140,  scale = 1, width = 400, height = 140, adopt = true },
         lootRoll    = { point = "TOPLEFT", x = 0, y = 0, scale = 1, width = 256, height = 110, adopt = false, init = true },
+        minimapBag  = { point = "BOTTOMLEFT", x = 0, y = 0, scale = 1, width = 18, height = 18, onMap = true },
+        minimapMail = { point = "BOTTOMLEFT", x = 0, y = 0, scale = 1, width = 24, height = 24, onMap = true },
     },
 }
+-- The author's own settings (profile "Default", November 12 2026), laid over the values above: what a
+-- new install starts with. Positions made on a 2867 x 1200 screen are anchored so they fit smaller ones.
 do
     local OFFICIAL = {
     auras = {
@@ -462,6 +478,23 @@ do
             x = 64,
             y = 20,
         },
+    },
+    auto = {
+        deleteText = true,
+        lootFeed = true,
+        openContainers = true,
+        petSummon = true,
+        quickLoot = true,
+        repair = true,
+        skipMovies = true,
+    },
+    bags = {
+        bankPoint = "BOTTOM",
+        bankX = 280.7,
+        bankY = 266.2,
+        point = "TOPRIGHT",
+        x = -475.8,
+        y = -315.8,
     },
     barLayout = {
         bar1 = {
@@ -521,6 +554,10 @@ do
             x = -352.7,
             y = -154.5,
         },
+        bar3 = {
+            x = -0.8,
+            y = 93.2,
+        },
         bar4 = {
             height = 4,
             width = 38,
@@ -548,12 +585,17 @@ do
         cdBuffs = {
             point = "BOTTOM",
             x = -287.5,
-            y = 334.0,
+            y = 344,
         },
         cdEssential = {
             point = "BOTTOM",
             x = 301.7,
-            y = 319.5,
+            y = 313.5,
+        },
+        cdUtility = {
+            point = "BOTTOM",
+            x = -2.5,
+            y = 318.8,
         },
         chatFrame = {
             adopt = false,
@@ -562,30 +604,39 @@ do
             x = 355.1,
             y = 49.8,
         },
+        clock = {
+            x = -234.9,
+            y = -121.2,
+        },
         damageMeter = {
             adopt = false,
             x = 308.8,
             y = -117,
         },
-        cdUtility = {
-            x = -2.5,
-            y = -269.2,
+        dataBar = {
+            point = "TOPRIGHT",
+            x = -45.9,
+            y = -19.3,
         },
         fbuffs = {
-            x = 350.2,
-            y = -121.5,
+            x = 385.2,
+            y = -118.2,
         },
         fcast = {
-            x = 596.0,
-            y = -89.6,
+            x = 620.2,
+            y = -85.4,
         },
         fdebuffs = {
-            x = 459.4,
-            y = -120.3,
+            x = 514.4,
+            y = -117.8,
+        },
+        flight = {
+            x = 8.3,
+            y = -150.8,
         },
         focus = {
-            x = 404.7,
-            y = -59.8,
+            x = 449.7,
+            y = -55.6,
         },
         groupBadge = {
             point = "LEFT",
@@ -595,15 +646,40 @@ do
         groupFrames = {
             point = "CENTER",
             x = -410.7,
-            y = 23.0,
+            y = 23,
         },
         icon = {
             point = "BOTTOM",
             x = 295.6,
             y = 28.1,
         },
+        location = {
+            x = -0.8,
+            y = -181.7,
+        },
+        lootRoll = {
+            point = "BOTTOM",
+            x = 0,
+            y = 371,
+        },
+        micro = {
+            point = "TOPRIGHT",
+            x = -41.5,
+            y = -254.3,
+        },
         minimap = {
-            x = -30.7,
+            x = -42.4,
+            y = -41.7,
+        },
+        minimapMail = {
+            onMap = false,
+            point = "TOPRIGHT",
+            x = -55,
+            y = -227,
+        },
+        mirror = {
+            x = 6.7,
+            y = -183.3,
         },
         pbuffs = {
             point = "BOTTOMLEFT",
@@ -613,34 +689,35 @@ do
         pdebuffs = {
             point = "BOTTOMRIGHT",
             x = -16.7,
-            y = 10.0,
+            y = 10,
         },
         pet = {
             height = 4,
+            point = "BOTTOMRIGHT",
             scale = 0.7,
             width = 38,
-            x = -11.1,
-            y = 131.7,
+            x = -330.5,
+            y = 24.6,
         },
         player = {
             height = 7,
             point = "BOTTOM",
-            y = 184.0,
+            y = 184,
         },
         power = {
             point = "BOTTOM",
             width = 100,
             x = -0.8,
-            y = 172.0,
+            y = 172,
         },
         prompts = {
-            point = "CENTER",
-            x = 512.5,
-            y = 61.7,
+            point = "TOP",
+            x = 5,
+            y = -5,
         },
         quest = {
             x = -31.7,
-            y = -290.0,
+            y = -290,
         },
         raidFrames = {
             point = "LEFT",
@@ -649,18 +726,31 @@ do
         },
         stance = {
             height = 4,
-            width = 38,
+            width = 28,
+            x = -205,
+            y = 133.3,
         },
         target = {
             width = 417,
-            x = 1.6667,
+            x = 6.7,
+            y = -59.2,
         },
         tcast = {
-            y = -112.2,
+            x = -4.2,
+            y = -117.2,
         },
         tdebuffs = {
             x = 84.7,
             y = -138.7,
+        },
+        threat = {
+            point = "CENTER",
+            x = 500,
+            y = 122.2,
+        },
+        tot = {
+            x = 273.3,
+            y = -97.3,
         },
     },
     brush = {
@@ -687,12 +777,18 @@ do
         shape = "brush",
         swipe = 0.65,
     },
+    ct = {
+        threat = true,
+        threatTarget = true,
+    },
     extras = {
         charDura = true,
         charIlvl = true,
         groupBadge = true,
+        tot = true,
     },
     global = {
+        alwaysVisible = true,
         groupBgAlpha = 0.3,
         groupEdge = "none",
         groupHealthText = "percent",
@@ -704,6 +800,11 @@ do
         healPlayer = true,
         healTarget = true,
     },
+    hp = {
+        dataBar = true,
+        dbBags = false,
+        dbZone = false,
+    },
     plateCast = {
         height = 5,
     },
@@ -713,15 +814,31 @@ do
         iconRing = false,
         iconShape = "square",
     },
+    pp = {
+        distTarget = true,
+    },
+    qp = {
+        level = true,
+        zoneOnly = true,
+    },
     reminders = {
+        off = {
+            stance = true,
+        },
         onlyInstances = true,
     },
     show = {
         bags = false,
+        bar3 = true,
         classColorPlayer = false,
+        clock = false,
         focusBorders = false,
+        npcAuras = "never",
+        plateBorders = false,
+        plateDeco = "dragon",
         prompts = false,
         targetBorders = false,
+        targetDeco = "dragon",
     },
     text = {
         cast = {
@@ -735,6 +852,10 @@ do
         },
         friendlyPlayer = {
             health = "currentMax",
+        },
+        monster = {
+            health = "currentMax",
+            power = "none",
         },
         npc = {
             health = "currentMax",
@@ -753,8 +874,18 @@ do
             healthY = 0,
         },
     },
+    tools = {
+        gatherSkill = true,
+        questValue = true,
+    },
+    travel = {
+        flight = true,
+    },
     vignette = {
-        intensity = 0.65,
+        intensity = 0.3,
+    },
+    waypoint = {
+        enabled = false,
     },
     }
     local function Over(dst, src)

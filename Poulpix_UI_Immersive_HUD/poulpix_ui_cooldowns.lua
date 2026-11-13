@@ -331,6 +331,7 @@ local function Conceal(viewer, on)
     end
 end
 local dimmed, hookedDim = {}, {}
+local lastFade
 local function Dim(viewer, on)
     if on then
         if not hookedDim[viewer] and ns.HSF then
@@ -346,15 +347,20 @@ local function Dim(viewer, on)
         if not dimmed[viewer] then
             wantAlpha[viewer] = Call(viewer, "GetAlpha") or 1
             dimmed[viewer] = true
+            lastFade = nil
         end
     elseif dimmed[viewer] then
         dimmed[viewer] = nil
         guard = true; Call(viewer, "SetAlpha", wantAlpha[viewer] or 1); guard = false
     end
 end
+-- runs every frame: the viewers only take a new alpha when the HUD's fade moved (SetAlpha on them
+-- runs the game's own hooks)
 function ns.Cooldowns_Fade()
-    if not next(dimmed) then return end
+    if not next(dimmed) then lastFade = nil return end
     local f = ns.HudFactor and ns.HudFactor() or 1
+    if f == lastFade then return end
+    lastFade = f
     guard = true
     for viewer in pairs(dimmed) do
         pcall(SetAlphaTimes, viewer, wantAlpha[viewer] or 1, f)
@@ -936,10 +942,7 @@ function ns.Cooldowns_Init()
     end
     local driver = CreateFrame("Frame")
     local acc = 0
-    driver:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.25 then return end
-        acc = 0
+    ns.Tick.Every("cooldowns:driver", 0.25, function(_, dt)
         pcall(Tick)
     end)
     for _, v in ipairs(VIEWERS) do

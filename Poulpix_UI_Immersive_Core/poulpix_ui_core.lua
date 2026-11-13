@@ -99,6 +99,67 @@ function ns.PerfWrap(label, fn)
         ns.PerfAdd(label, debugprofilestop() - t)
     end
 end
+-- One driver for the addon's timed work. Each job runs every `seconds` (0 = every frame) and is
+-- called as fn(nil, elapsed). Between two due jobs a frame costs one time check, and the driver
+-- frame is hidden (no Lua at all) while no job is registered. Every(key, ...) replaces the job of
+-- that key; Remove(key) drops it, also from inside the job itself. An error is reported once per
+-- job and the job keeps running.
+do
+    local jobs, byKey = {}, {}
+    local nextDue = math.huge
+    local driver = CreateFrame("Frame")
+    driver:Hide()
+    driver:SetScript("OnUpdate", function()
+        local now = GetTime()
+        if now < nextDue then return end
+        nextDue = math.huge
+        local i = 1
+        while i <= #jobs do
+            local j = jobs[i]
+            if now >= j.due then
+                local elapsed = now - j.last
+                j.last, j.due = now, now + j.every
+                local ok, err = pcall(j.fn, nil, elapsed)
+                if not ok and not j.reported then
+                    j.reported = true
+                    local handler = geterrorhandler and geterrorhandler()
+                    if handler then handler(err) end
+                end
+            end
+            if jobs[i] == j then
+                if j.due < nextDue then nextDue = j.due end
+                i = i + 1
+            end
+        end
+        if #jobs == 0 then driver:Hide() end
+    end)
+    local Tick = {}
+    function Tick.Remove(key)
+        local j = byKey[key]
+        if not j then return end
+        byKey[key] = nil
+        nextDue = 0
+        for i = #jobs, 1, -1 do
+            if jobs[i] == j then table.remove(jobs, i) break end
+        end
+        if #jobs == 0 then driver:Hide() end
+    end
+    function Tick.Every(key, seconds, fn)
+        if type(fn) ~= "function" then return end
+        Tick.Remove(key)
+        local now = GetTime()
+        local j = { key = key, every = math.max(0, tonumber(seconds) or 0), last = now,
+            fn = ns.PerfWrap("tick: " .. tostring(key), fn) }
+        j.due = now + j.every
+        byKey[key] = j
+        jobs[#jobs + 1] = j
+        if j.due < nextDue then nextDue = j.due end
+        driver:Show()
+    end
+    function Tick.Has(key) return byKey[key] ~= nil end
+    function Tick.Count() return #jobs end
+    ns.Tick = Tick
+end
 function ns.PerfStart(seconds)
     if type(debugprofilestop) ~= "function" then return false end
     seconds = math.max(2, math.min(60, tonumber(seconds) or 10))
@@ -189,6 +250,9 @@ local function RunTweens(dt)
         frame:SetAlpha(tw.from + (tw.to - tw.from) * p)
         if p >= 1 then tweens[frame] = nil end
     end
+end
+-- the core driver's parts, each under its own line in /ih perf
+local function FollowersStep()
     if ns.Cooldowns_Fade then ns.Cooldowns_Fade() end
     if ns.HudFollowers_Fade then pcall(ns.HudFollowers_Fade) end
 end
@@ -294,6 +358,7 @@ local function UpdateVisibility()
     end
     local forced = state.unlocked or state.sim or g.alwaysVisible or combat or LowHealth()
         or (ns.ActionBars_MouseOver and ns.ActionBars_MouseOver())
+        or (ns.Hover_Hud and ns.Hover_Hud())
     if forced then
         ns.Reveal()
         return
@@ -474,6 +539,7 @@ function ns.ApplyAll()
     Step("Extras_Apply", ns.Extras_Apply)
     Step("ClassTools_Apply", ns.ClassTools_Apply)
     Step("Travel_Apply", ns.Travel_Apply)
+    Step("Mirror_Apply", ns.Mirror_Apply)
     Step("Tools_Apply", ns.Tools_Apply)
     Step("Auto_Apply", ns.Auto_Apply)
     Step("GroupPlus_Apply", ns.GroupPlus_Apply)
@@ -486,19 +552,24 @@ function ns.ApplyAll()
     Step("Bags_Apply", ns.Bags_Apply)
 end
 local elapsed, reapply = 0, 0
-core:SetScript("OnUpdate", ns.PerfWrap("timer: core (tweens, visibility)", function(self, dt)
-    RunTweens(dt)
+local tweensStep = ns.PerfWrap("core: fades in progress", RunTweens)
+local followersStep = ns.PerfWrap("core: chat, minimap, meter, group follow the HUD", FollowersStep)
+local visibilityStep = ns.PerfWrap("core: visibility rules (10 per s)", function() UpdateVisibility() end)
+local blizzardStep = ns.PerfWrap("core: game frames kept hidden (1 per s)", function() ns.UpdateBlizzardFrames() end)
+core:SetScript("OnUpdate", function(self, dt)
+    if next(tweens) then tweensStep(dt) end
+    followersStep()
     elapsed = elapsed + dt
     if elapsed < 0.1 then return end
     reapply = reapply + elapsed
     elapsed = 0
     if not ns.db or not ns.hud then return end
-    UpdateVisibility()
+    visibilityStep()
     if reapply >= 1 then
         reapply = 0
-        ns.UpdateBlizzardFrames()
+        blizzardStep()
     end
-end))
+end)
 core:RegisterEvent("ADDON_LOADED")
 core:RegisterEvent("PLAYER_LOGIN")
 core:SetScript("OnEvent", function(self, event, arg1)
@@ -514,7 +585,7 @@ core:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         if not ns.db then return end
         for _, init in ipairs({ "Profiles_CheckCharacter", "Frames_Init", "Frames_CreatePlayerClicker", "ActionBars_Init",
-            "Nameplates_Init", "World_Init", "Camera_Init", "Waypoint_Init", "Skin_Init", "Cooldowns_Init", "Extras_Init", "ClassTools_Init", "Travel_Init", "Tools_Init", "Auto_Init", "GroupPlus_Init", "PlatePlus_Init", "QuestPlus_Init", "HudPlus_Init", "ChatPlus_Init", "ClassicWindows_Init", "Macros_Init", "Group_Init", "Movers_Init",
+            "Nameplates_Init", "World_Init", "Camera_Init", "Waypoint_Init", "Skin_Init", "Cooldowns_Init", "Extras_Init", "ClassTools_Init", "Travel_Init", "Mirror_Init", "Tools_Init", "Auto_Init", "GroupPlus_Init", "PlatePlus_Init", "QuestPlus_Init", "HudPlus_Init", "ChatPlus_Init", "ClassicWindows_Init", "Macros_Init", "Group_Init", "Movers_Init",
             "Bags_Init", "Options_Init" }) do
             ns.SafeStep(init, ns[init])
         end
@@ -843,6 +914,19 @@ local function Slash(msg)
     if cmd == "dump" and ns.Skin_DumpAll then
         local n = ns.Skin_DumpAll(rest)
         ns.Print(string.format("frame structure of %d open windows saved; /reload to write it to the saved variables.", n or 0))
+        return
+    end
+    if cmd == "gear" and ns.Gear_Diag then
+        local ok, lines = pcall(ns.Gear_Diag)
+        local text = ok and table.concat(lines, "\n") or ("gear diagnostics failed: " .. tostring(lines))
+        if ns.Report_Show then ns.Report_Show(text) else ns.Print(text) end
+        return
+    end
+    if cmd == "stats" and ns.Skin_StatsDiag then
+        -- in the copy window, like /ih mouse
+        local ok, lines = pcall(ns.Skin_StatsDiag)
+        local text = ok and table.concat(lines, "\n") or ("stats diagnostics failed: " .. tostring(lines))
+        if ns.Report_Show then ns.Report_Show(text) else ns.Print(text) end
         return
     end
     if (cmd == "report" or cmd == "probe" or cmd == "help" or cmd == "mem" or cmd == "windows" or cmd == "roll" or cmd == "jet" or cmd == "group" or cmd == "groupe" or cmd == "raid" or cmd == "cd" or cmd == "plates" or cmd == "mouse" or cmd == "souris" or cmd == "perf") and ns.Report_Slash then

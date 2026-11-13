@@ -857,7 +857,11 @@ function H.QuestPanel(qm)
         H.questHooked = true
         pcall(ns.HSF, "QuestLogQuests_Update", function()
             if ThemeOn("win") and not InCombatLockdown() and Call(qm, "IsVisible") and H.QueueWalks then
-                H.QueueWalks(qm, "quests", nil, nil, true)
+                -- only the list the game just rebuilt, not the whole map panel
+                local qf2 = rawget(qm, "QuestsFrame")
+                local sf2 = type(qf2) == "table" and rawget(qf2, "ScrollFrame") or _G.QuestScrollFrame
+                local list = type(sf2) == "table" and (rawget(sf2, "Contents") or sf2) or qm
+                H.QueueWalks(list, "quests", nil, nil, true)
             end
         end)
     end
@@ -1415,15 +1419,8 @@ local function MeterTick()
 end
 function H.HookDamageMeter()
     if not H.meterDriver then
-        local f = CreateFrame("Frame")
-        H.meterDriver = f
-        local acc = 0
-        f:SetScript("OnUpdate", (ns.PerfWrap or function(_, f) return f end)("timer: damage meter look", function(_, dt)
-            acc = acc + (dt or 0)
-            if acc < 0.25 then return end
-            acc = 0
-            MeterTick()
-        end))
+        H.meterDriver = true
+        ns.Tick.Every("damage meter look", 0.25, function() MeterTick() end)
     end
     for i = 1, 6 do
         local w = rawget(_G, "DamageMeterSessionWindow" .. i)

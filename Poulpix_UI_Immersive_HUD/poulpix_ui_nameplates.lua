@@ -193,14 +193,17 @@ local function LayoutBarParts(a, size, w, rightSide, r, g, b)
 end
 local weaponDur, enchantName = {}, {}
 local scanTip
+local function EnsureTip()
+    if scanTip then return scanTip end
+    local ok, t = pcall(CreateFrame, "GameTooltip", "PoulpixUIScanTip", UIParent, "GameTooltipTemplate")
+    if not ok then return nil end
+    scanTip = t
+    scanTip:SetOwner(UIParent, "ANCHOR_NONE")
+    return scanTip
+end
 local function EnchantName(slot, id)
     if id and enchantName[id] then return enchantName[id] end
-    if not scanTip then
-        local ok, t = pcall(CreateFrame, "GameTooltip", "PoulpixUIScanTip", UIParent, "GameTooltipTemplate")
-        if not ok then return nil end
-        scanTip = t
-        scanTip:SetOwner(UIParent, "ANCHOR_NONE")
-    end
+    if not EnsureTip() then return nil end
     local name
     pcall(function()
         scanTip:ClearLines()
@@ -222,7 +225,7 @@ local tipGuess = {}
 local tipAt, tipDirty = {}, true
 do
     local ev = CreateFrame("Frame")
-    for _, e in ipairs({ "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+    for _, e in ipairs({ "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
     ev:SetScript("OnEvent", function(_, event, unit)
         if event ~= "UNIT_INVENTORY_CHANGED" or unit == "player" then tipDirty = true end
     end)
@@ -231,14 +234,15 @@ function ns.Weapon_Refresh() tipDirty = true end
 local function TooltipEnchant(slot)
     if not GetInventoryItemLink or not GetInventoryItemLink("player", slot) then return nil end
     local now0 = GetTime()
-    if not tipDirty and tipAt[slot] and now0 - tipAt[slot] < 5 then
-        local g0 = tipGuess[slot]
+    -- the tooltip is read again when the gear changes (events above), every 15 s while an enchant
+    -- shows (its time left) and every 30 s while there is none
+    local g0 = tipGuess[slot]
+    if not tipDirty and tipAt[slot] and now0 - tipAt[slot] < (g0 and 15 or 30) then
         if g0 and g0.expires > now0 then return g0 end
         if not g0 then return nil end
     end
     tipAt[slot] = now0
-    EnchantName(slot, nil)
-    if not scanTip then return nil end
+    if not EnsureTip() then return nil end
     local name, secs
     pcall(function()
         scanTip:ClearLines()
@@ -273,8 +277,7 @@ local function TooltipEnchant(slot)
 end
 function ns.WeaponTooltipLines(slot)
     local out = {}
-    EnchantName(slot, nil)
-    if not scanTip then return out end
+    if not EnsureTip() then return out end
     pcall(function()
         scanTip:ClearLines()
         scanTip:SetOwner(UIParent, "ANCHOR_NONE")
@@ -858,10 +861,7 @@ local function PlaceEngine(row, cfg, above, n, size, gap, perRow, maxN, style)
 end
 do
     local tick, acc = CreateFrame("Frame"), 0
-    tick:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.5 then return end
-        acc = 0
+    ns.Tick.Every("nameplates:tick", 0.5, function(_, dt)
         for row in pairs(engineRows) do
             if rawget(row, "engineOn") and not rawget(row, "isPlate") then EngineRefit(row) end
         end
@@ -1586,9 +1586,16 @@ local function ReclaimBlizzardPieces(uf)
         if hl and hl.SetAlpha then hl:SetAlpha(1) end
     end)
 end
+-- Plates the game gave us no frame for (locked "forbidden" plates): tried again a moment later, since a
+-- plate added during a loading screen can be unlocked once it is over.
+local waiting = {}
 local function Attach(unit)
     local plate = GetPlate(unit)
-    if not plate then return end
+    if not plate then
+        if type(unit) == "string" then waiting[unit] = true end
+        return
+    end
+    waiting[unit] = nil
     local uf = plate.UnitFrame
     if not ns.db.show.plates then
         ReclaimBlizzardPieces(uf)
@@ -1641,6 +1648,80 @@ local function Detach(unit)
         ns.Auras_EngineRelease(rawget(o, "debuffs"))
     end
     byUnit[unit] = nil
+    waiting[unit] = nil
+end
+-- Leaving a dungeon, raid or battleground, friendly plates added while the game still counted us inside
+-- stay locked plates in the game's own look until they are made again. When some are seen out of an
+-- instance, the friendly plates are switched off and on once (out of combat), so the game makes them
+-- again as plates the addon can draw.
+local function LockedFriendlyPlates()
+    local n = 0
+    for i = 1, 40 do
+        local unit = "nameplate" .. i
+        local exists, friendly = false, false
+        pcall(function()
+            exists = UnitExists(unit) and true or false
+            friendly = exists and not UnitCanAttack("player", unit) and true or false
+        end)
+        if exists and friendly and not byUnit[unit] and not GetPlate(unit) then n = n + 1 end
+    end
+    return n
+end
+local remakeTries = 0
+local function RemakeFriendlyPlates()
+    if not (ns.db and ns.db.show.plates) or InCombatLockdown() then return end
+    local ok, inInst = pcall(IsInInstance)
+    if ok and inInst then return end
+    if LockedFriendlyPlates() == 0 or remakeTries >= 2 then return end
+    remakeTries = remakeTries + 1
+    local g = (C_CVar and C_CVar.GetCVar) or rawget(_G, "GetCVar")
+    local set = (C_CVar and C_CVar.SetCVar) or rawget(_G, "SetCVar")
+    if not (g and set) then return end
+    local back = {}
+    for _, k in ipairs({ "nameplateShowFriends", "nameplateShowFriendlyPlayers" }) do
+        local okv, v = pcall(g, k)
+        if okv and v == "1" then
+            back[#back + 1] = k
+            pcall(set, k, "0")
+        end
+    end
+    if #back == 0 then return end
+    C_Timer.After(0.2, function()
+        if InCombatLockdown() then
+            local f = CreateFrame("Frame")
+            f:RegisterEvent("PLAYER_REGEN_ENABLED")
+            f:SetScript("OnEvent", function(self)
+                self:UnregisterAllEvents()
+                for _, k in ipairs(back) do pcall(set, k, "1") end
+            end)
+            return
+        end
+        for _, k in ipairs(back) do pcall(set, k, "1") end
+    end)
+end
+do
+    local w = CreateFrame("Frame")
+    local acc = 0
+    ns.Tick.Every("nameplates:w", 0.5, function(_, dt)
+        if not next(waiting) or not (ns.db and ns.db.show.plates) then return end
+        for unit in pairs(waiting) do
+            local exists = false
+            pcall(function() exists = UnitExists(unit) and true or false end)
+            if not exists then
+                waiting[unit] = nil
+            elseif GetPlate(unit) then
+                pcall(Attach, unit)
+            end
+        end
+    end)
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do pcall(w.RegisterEvent, w, e) end
+    w:SetScript("OnEvent", function()
+        remakeTries = 0
+        if not (C_Timer and C_Timer.After) then return end
+        -- after the CVars of the instance mode are put back (1 s), then once more in case the first was early
+        C_Timer.After(2.5, function() pcall(RemakeFriendlyPlates) end)
+        C_Timer.After(6, function() pcall(RemakeFriendlyPlates) end)
+    end)
 end
 function ns.Nameplates_Diag()
     local out = {}
@@ -1808,6 +1889,99 @@ function ns.Nameplates_TestAuras(unit)
     local nd = FillRow(o.debuffs, unit, "HARMFUL", s.plateDebuffs and (isPlayer or s.plateDebuffsNPC))
     Update(o)
     return nb, nd
+end
+-- Friendly plates in dungeons, raids and battlegrounds are locked by the game ("forbidden" plates,
+-- C_NamePlate.GetNamePlateForUnit gives nothing for them): no addon can draw its own there. Like
+-- EllesmereUI, we use what the game allows: its name-only mode for friendly players, class coloured,
+-- in our font (through the shared nameplate font objects), friendly NPC plates off, or every friendly
+-- plate hidden. The CVars are written out of combat only and put back as they were outside.
+local FI_CVARS = { "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateUseClassColorForFriendlyPlayerUnitNames",
+    "nameplateShowFriendlyNPCs", "nameplateShowFriendlyNpcs", "nameplateShowFriendlyPlayers", "nameplateShowFriends" }
+local fiPending, fiFontOn
+local fiBackup = {}
+local function GetCV(k)
+    local g = (C_CVar and C_CVar.GetCVar) or rawget(_G, "GetCVar")
+    if not g then return nil end
+    local ok, v = pcall(g, k)
+    return ok and v or nil
+end
+local function SetCV(k, v)
+    local s = (C_CVar and C_CVar.SetCVar) or rawget(_G, "SetCVar")
+    if s and GetCV(k) ~= nil then pcall(s, k, tostring(v)) end
+end
+local function FriendInstance()
+    local ok, inInst, kind = pcall(IsInInstance)
+    return ok and inInst and (kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario") or false
+end
+local function PlateFonts(on)
+    for _, n in ipairs({ "SystemFont_NamePlate", "SystemFont_NamePlate_Outlined" }) do
+        local fo = rawget(_G, n)
+        if type(fo) == "table" and fo.CopyFontObject and fo.GetFont then
+            if on then
+                if not fiBackup[n] then
+                    local b = CreateFont("PoulpixUIBackup_" .. n)
+                    b:CopyFontObject(fo)
+                    fiBackup[n] = b
+                end
+                local _, size = fiBackup[n]:GetFont()
+                local fam = ns.FontFamily and ns.FontFamily(size or 12, "OUTLINE")
+                if fam then pcall(fo.CopyFontObject, fo, fam) end
+            elseif fiBackup[n] then
+                pcall(fo.CopyFontObject, fo, fiBackup[n])
+            end
+        end
+    end
+    fiFontOn = on
+end
+function ns.Nameplates_FriendlyInstance()
+    if not ns.db then return end
+    if InCombatLockdown() then fiPending = true return end
+    fiPending = false
+    local root = ns.root
+    if type(root) ~= "table" then return end
+    local mode = ns.db.show.plates and (ns.db.show.friendlyInstance or "names") or "blizzard"
+    local inst = FriendInstance() and mode ~= "blizzard"
+    if inst then
+        if not root.friendInstSaved then
+            local saved = {}
+            for _, k in ipairs(FI_CVARS) do saved[k] = GetCV(k) or false end
+            root.friendInstSaved = saved
+        end
+        if mode == "hide" then
+            SetCV("nameplateShowFriendlyPlayers", 0)
+            SetCV("nameplateShowFriends", 0)
+        else
+            local sv = root.friendInstSaved
+            for _, k in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowFriends" }) do
+                if sv[k] then SetCV(k, sv[k]) end
+            end
+            SetCV("nameplateShowOnlyNameForFriendlyPlayerUnits", 1)
+            SetCV("nameplateUseClassColorForFriendlyPlayerUnitNames", 1)
+            if not fiFontOn then PlateFonts(true) end
+        end
+        SetCV("nameplateShowFriendlyNPCs", 0)
+        SetCV("nameplateShowFriendlyNpcs", 0)
+        if mode == "hide" and fiFontOn then PlateFonts(false) end
+    else
+        local sv = root.friendInstSaved
+        if type(sv) == "table" then
+            for k, v in pairs(sv) do if v then SetCV(k, v) end end
+            root.friendInstSaved = nil
+        end
+        if fiFontOn then PlateFonts(false) end
+    end
+end
+do
+    local w = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED" }) do pcall(w.RegisterEvent, w, e) end
+    w:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_ENABLED" and not fiPending then return end
+        if C_Timer and C_Timer.After then
+            C_Timer.After(1, function() pcall(ns.Nameplates_FriendlyInstance) end)
+        else
+            pcall(ns.Nameplates_FriendlyInstance)
+        end
+    end)
 end
 function ns.Nameplates_Init()
     pcall(ReadSize)

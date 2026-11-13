@@ -245,10 +245,7 @@ driver:SetScript("OnEvent", function(_, ev, a, b, c, d)
     end
 end)
 local watchGUID, watchAlive, wacc = nil, false, 0
-driver:SetScript("OnUpdate", function(_, dt)
-    wacc = wacc + dt
-    if wacc < 0.2 then return end
-    wacc = 0
+ns.Tick.Every("conditions:driver", 0.2, function(_, dt)
     local g = P(UnitGUID, "target")
     if Secret(g) then g = nil end
     if g ~= watchGUID then

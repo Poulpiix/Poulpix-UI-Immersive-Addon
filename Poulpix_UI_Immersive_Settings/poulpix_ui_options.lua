@@ -16,7 +16,7 @@ local ROW_H = 20
 local T = function(k) return ns.T(k) end
 local BLOCK_KEYS = { "player", "icon", "pbuffs", "pdebuffs", "power", "cast", "target", "tcast", "tbuffs", "tdebuffs", "focus", "fcast", "fbuffs", "fdebuffs", "minimap", "clock", "quest", "prompts",
     "bar1", "bar2", "bar3", "bar4", "bar5", "bar6", "bar7", "bar8", "stance", "pet", "xp", "micro", "bags", "location", "cdEssential", "cdUtility", "cdBuffs", "groupBadge", "tot", "petHp", "groupFrames", "raidFrames", "chatFrame", "damageMeter", "lootRoll", "combo",
-    "threat", "swing", "callTotems", "flight", "lootFeed", "junk", "fps", "kick", "dataBar", "selfText", "alerts", "mobility", "crosshair" }
+    "threat", "swing", "callTotems", "flight", "mirror", "lootFeed", "junk", "fps", "kick", "dataBar", "selfText", "alerts", "mobility", "crosshair" }
 local BLOCK_NAMES = {
     player = "Health bar", icon = "Class icon", pbuffs = "Your buffs", pdebuffs = "Your debuffs",
     tcast = "Target cast bar", tbuffs = "Target buffs", tdebuffs = "Target debuffs",
@@ -27,7 +27,7 @@ local BLOCK_NAMES = {
     cdEssential = "Essential cooldowns", cdUtility = "Utility cooldowns", cdBuffs = "Tracked buffs",
     groupBadge = "Raid group badge", tot = "Target of target", petHp = "Pet health bar",
     groupFrames = "Group frames", raidFrames = "Raid frames", chatFrame = "Chat window", damageMeter = "Damage meter", lootRoll = "Loot rolls", combo = "Combo points",
-    threat = "Threat", swing = "Swing timer", callTotems = "Call totem bar", flight = "Flight timer",
+    threat = "Threat", swing = "Swing timer", callTotems = "Call totem bar", flight = "Flight timer", mirror = "Breath bar",
     lootFeed = "Loot feed", junk = "Junk items", fps = "Frame rate", kick = "Interrupt bar",
     dataBar = "Data bar", selfText = "Combat text", alerts = "Alerts", mobility = "Movement spells", crosshair = "Crosshair",
 }
@@ -102,6 +102,7 @@ local COLOR_LIST = {
     { "absorb", "Absorb shield" }, { "incomingHeal", "Incoming heal" },
     { "location", "Location name" }, { "waypoint", "Waypoint" }, { "icon", "Custom icon colour" },
     { "mask", "Mask" }, { "vignette", "Vignette" }, { "minimapBorder", "Minimap border" },
+    { "mirrorBreath", "Breath bar: breath" }, { "mirrorFatigue", "Breath bar: fatigue" }, { "mirrorFeign", "Breath bar: feign death" },
 }
 local LOOK_FAMILIES = {
     { label = "Player", blocks = { "player", "icon", "power", "combo", "cast", "pbuffs", "pdebuffs", "xp", "groupBadge", "petHp" },
@@ -117,8 +118,8 @@ local LOOK_FAMILIES = {
     { label = "Combat tools", blocks = { "threat", "swing", "callTotems", "kick" } },
     { label = "Tools", blocks = { "lootFeed", "junk", "fps", "dataBar" } },
     { label = "HUD extras", blocks = { "selfText", "alerts", "mobility", "crosshair" } },
-    { label = "Minimap, menu & quests", blocks = { "minimap", "clock", "micro", "bags", "quest", "prompts", "location", "flight" },
-      colors = { "questTitle", "questObjective", "prompt", "location", "waypoint", "minimapBorder" } },
+    { label = "Minimap, menu & quests", blocks = { "minimap", "clock", "micro", "bags", "quest", "prompts", "location", "flight", "mirror" },
+      colors = { "questTitle", "questObjective", "prompt", "location", "waypoint", "minimapBorder", "mirrorBreath", "mirrorFatigue", "mirrorFeign" } },
     { label = "Blizzard windows", windows = true, colors = { "menuBg", "menuInset", "menuBorder", "menuTitle", "menuText" } },
 }
 local LOOK_NO_BG = { chatFrame = true, damageMeter = true, lootRoll = true }
@@ -139,6 +140,7 @@ local CATEGORIES = {
     { key = "chat", label = "Chat" },
     { key = "meter", label = "Damage meter" },
     { key = "bags", label = "Bags" },
+    { key = "gear", label = "Gear judge" },
     { key = "camera", label = "Camera" },
     { key = "world", label = "Waypoints & world" },
     { key = "tools", label = "Tools" },
@@ -834,6 +836,12 @@ PAGES.windows = function(B, db)
     B.Check("Theme the windows (bags, character, guild...)", S("skinWindows"), SS("skinWindows"))
     B.Dropdown("Window accent", { { "class", "Class colour" }, { "gold", "Gold" }, { "custom", "Custom colour" } },
         function() return (db.menu and db.menu.accent) or "class" end, function(v) db.menu.accent = v end, Win)
+    B.Dropdown("Icons of the tabs and buttons", { { "white", "White (the accent on the selected one)" }, { "class", "Class colour" } },
+        function() return (db.menu and db.menu.icons) or "white" end, function(v)
+            db.menu.icons = v
+            if ns.Skin_CharTabsRefresh then pcall(ns.Skin_CharTabsRefresh) end
+            if ns.Skin_UpdateStats then pcall(ns.Skin_UpdateStats) end
+        end, Win)
     B.Check("Use the HUD font in the Blizzard windows", S("windowFonts"), SS("windowFonts"), Win)
     B.Check("Character sheet in three columns: equipment, model, every stat", S("charStats"), SS("charStats"), Win)
     B.Check("Windows can be moved (drag them)", S("moveWindows"), SS("moveWindows"))
@@ -1160,6 +1168,8 @@ PAGES.group = function(B, db)
         ns.Unlock()
         if not ns.state.unlocked then ns.reopenOptions = nil end
     end, function() return db.show.groupMove ~= false end)
+    B.Check("The group and raid frames fade with the HUD", S("groupFade"), SS("groupFade"),
+        function() return not db.global.alwaysVisible end)
     B.Note("Group frames note")
     B.Section("Look of the group frames")
     local BARS = {}
@@ -1413,6 +1423,10 @@ PAGES.plates = function(B, db)
         function(v) db.show.friendlyBars = v end, Friendly)
     B.Dropdown("Buffs and debuffs", FRIEND_MODES, function() return db.show.friendlyAuras or "group" end,
         function(v) db.show.friendlyAuras = v end, Friendly)
+    local INST_MODES = { { "names", "Names only, in the addon's font" }, { "hide", "Hidden" }, { "blizzard", "The game's plates" } }
+    B.Dropdown("In dungeons, raids and battlegrounds", INST_MODES, function() return db.show.friendlyInstance or "names" end,
+        function(v) db.show.friendlyInstance = v; if ns.Nameplates_FriendlyInstance then pcall(ns.Nameplates_FriendlyInstance) end end, On)
+    B.Note("Friendly plates in instances note")
     B.Section("Enemy players")
     B.Dropdown("Health bar", KIND_MODES, function() return db.show.enemyBars or "always" end,
         function(v) db.show.enemyBars = v end, On)
@@ -1684,6 +1698,14 @@ PAGES.minimap = function(B, db)
     B.Check("Show minimap", S("minimap"), SS("minimap"))
     B.Check("Show clock", S("clock"), SS("clock"))
     B.Check("Addon buttons always visible (off: on mouse over)", S("minimapButtons"), SS("minimapButtons"), On)
+    B.Check("Gather the addon buttons in a bag (a small button on the minimap opens it)", S("minimapBag"), SS("minimapBag"), On)
+    B.Note("Minimap bag note")
+    B.Button("Put the bag button back on the minimap", function()
+        if ns.Frames_MinimapBagBack then ns.Frames_MinimapBagBack() end
+    end, function() return On() and db.show.minimapBag ~= false end)
+    B.Button("Put the mail icon back on the minimap", function()
+        if ns.Frames_MinimapMailBack then ns.Frames_MinimapMailBack() end
+    end, On)
     local ms = Live("minimapShape")
     B.Dropdown("Minimap shape", { { "round", "Round" }, { "square", "Square" }, { "rect", "Rectangle" } },
         function() return ms.shape end, function(v) ms.shape = v end, On)
@@ -1842,13 +1864,9 @@ end
 PAGES.bags = function(B, db)
     local function D() return db.bags end
     local function Re() if ns.Bags_Apply then pcall(ns.Bags_Apply) end end
-    local function On() return D().enabled end
+    local function On() return true end
     local function Opt(key) return function() return D()[key] end end
     local function Set(key) return function(v) D()[key] = v; Re() end end
-    B.Section("Bags")
-    B.Check("Use the addon's bags (one window for every bag)", Opt("enabled"), Set("enabled"))
-    B.Note("Bags note")
-    B.Check("The bank in the same window style", Opt("bank"), Set("bank"), On)
     B.Section("Layout")
     B.Dropdown("Display", { { "category", "Categories" }, { "grid", "One grid" }, { "list", "List (name, count, price)" } }, Opt("view"), Set("view"), On)
     B.Slider("List row height", Opt("listRow"), Set("listRow"), 16, 32, 1, "%d", function() return On() and D().view == "list" end)
@@ -1872,6 +1890,25 @@ PAGES.bags = function(B, db)
     B.Note("Characters note")
     B.Section("Place")
     B.Button("Put the bags back in their place", function() if ns.Bags_ResetPlace then ns.Bags_ResetPlace() end end, On)
+end
+PAGES.gear = function(B, db)
+    local g = db.gear
+    local function Set(k) return function(v) g[k] = v; if ns.Gear_Changed then ns.Gear_Changed() end end end
+    local function Get(k) return function() return g[k] ~= false end end
+    local function On() return g.on ~= false end
+    B.Section("Gear judge")
+    B.Note("Gear judge note")
+    B.Check("Gear judge", Get("on"), Set("on"))
+    B.Check("Score and verdict in item tooltips", Get("tooltip"), Set("tooltip"), On)
+    B.Check("Gains and losses stat by stat", Get("details"), Set("details"), function() return On() and g.tooltip ~= false end)
+    B.Check("Green arrow on the upgrades in the bags", Get("arrows"), Set("arrows"), On)
+    B.Check("A message when you loot an upgrade", Get("loot"), Set("loot"), On)
+    B.Section("Score profile")
+    local items = ns.Gear and ns.Gear.Profiles and ns.Gear.Profiles() or { { "auto", "Automatic (talents and level)" } }
+    B.Dropdown("Profile", items, function() return g.profile or "auto" end, Set("profile"), On)
+    B.Dropdown("Leveling: solo or in dungeons", { { "solo", "Solo" }, { "dungeon", "Dungeons" } },
+        function() return g.context or "solo" end, Set("context"), On)
+    B.Note("Gear judge credit")
 end
 PAGES.camera = function(B, db)
     local c = Live("camera")
@@ -1974,6 +2011,24 @@ PAGES.world = function(B, db)
     B.Button("Forget the learnt flight times", function()
         if ns.root then ns.root.flights = {}; ns.root.flightSpeed = {} end
     end, TG("flight"))
+    B.Section("Breath bar")
+    B.Note("Breath bar note")
+    B.Check("Breath bar (element)", function() return db.travel.mirror ~= false end, TS("mirror"))
+    B.Button("Move the breath bar", function()
+        ns.reopenOptions = true
+        ns.Unlock()
+        if not ns.state.unlocked then ns.reopenOptions = nil end
+    end, function() return db.travel.mirror ~= false end, false, false)
+    B.Slider("Width", function() return db.blocks.mirror.width end, function(v) db.blocks.mirror.width = v end, 120, 500, 1, "%d", function() return db.travel.mirror ~= false end)
+    B.Slider("Bar height", TG("mirrorBarH"), TS("mirrorBarH"), 2, 16, 1, "%d", function() return db.travel.mirror ~= false end)
+    db.bars.mirror = db.bars.mirror or { shape = "brush_dry" }
+    BarShape(B, db, "mirror", function() return db.travel.mirror ~= false end, "Breath bar shape")
+    B.Row()
+    B.Color("mirrorBreath", "Breath bar: breath", function() return db.travel.mirror ~= false end)
+    B.Color("mirrorFatigue", "Breath bar: fatigue", function() return db.travel.mirror ~= false end)
+    B.Color("mirrorFeign", "Breath bar: feign death", function() return db.travel.mirror ~= false end)
+    B.Row()
+    B.Note("Breath bar background note")
     B.Section("World map")
     B.Check("Level range of the zones on the continent maps", TG("zoneLevels"), TS("zoneLevels"))
     B.Check("Flight masters on the map", TG("flightPins"), TS("flightPins"))
@@ -2017,15 +2072,26 @@ PAGES.tools = function(B, db)
     B.Check("Gold per hour row (session loot)", AG("goldHour"), AS("goldHour"), AG("lootFeed"))
     B.Button("Start the gold per hour again", function() if ns.Auto_ResetGoldHour then ns.Auto_ResetGoldHour() end end,
         function() return db.auto.lootFeed and db.auto.goldHour end)
+    B.Section("Junk: what is junk")
+    B.Note("Junk rules note")
+    -- every rule change forgets the cached answers of the junk engine (poulpix_ui_junk.lua)
+    local function JS(k) return function(v) db.auto[k] = v; if ns.Junk_Changed then ns.Junk_Changed() end end end
+    local function JG(k) return function() return db.auto[k] ~= false end end
+    B.Check("Grey items", JG("junkGrey"), JS("junkGrey"))
+    B.Check("White weapons and armour", AG("junkWhiteGear"), JS("junkWhiteGear"))
+    B.Check("Green and blue weapons and armour under an item level", AG("junkLowGear"), JS("junkLowGear"))
+    B.Slider("Item level", function() return db.auto.junkLowIlvl or 30 end, JS("junkLowIlvl"), 2, 500, 1, "%d", AG("junkLowGear"))
+    B.Check("Weapons and armour: soulbound only", JG("junkBoundOnly"), JS("junkBoundOnly"),
+        function() return db.auto.junkWhiteGear or db.auto.junkLowGear end)
+    B.Check("Safe selling: 12 items at most per visit (the vendor can buy them back)", JG("junkSafe"), AS("junkSafe"))
+    B.Button("Open the junk lists", function() if ns.Junk_Open then ns.Junk_Open() end end)
     B.Section("Junk items")
     B.Note("Junk items note")
     B.Check("Junk items window (element)", AG("junk"), AS("junk"))
     B.Button("Move the junk items", Move, AG("junk"), false, false)
-    B.Check("White items too", AG("junkWhite"), AS("junkWhite"), AG("junk"))
     B.Check("Only when bag space is low", AG("junkLowSpace"), AS("junkLowSpace"), AG("junk"))
     B.Slider("Free slots that count as low", AG("junkFree"), AS("junkFree"), 0, 20, 1, "%d", function() return db.auto.junk and db.auto.junkLowSpace end)
     B.Slider("Items shown", AG("junkRows"), AS("junkRows"), 1, 10, 1, "%d", AG("junk"))
-    B.Button("List the hidden items again", function() if ns.root then ns.root.junkExcluded = {} end end, AG("junk"))
     B.Section("Automations")
     B.Check("Repair at vendors", AG("repair"), AS("repair"))
     B.Check("Sell junk at vendors", AG("sellJunk"), AS("sellJunk"))
@@ -2057,6 +2123,7 @@ PAGES.tools = function(B, db)
     B.Check("Dark band behind the bar", HGT("dbBackground"), HS("dbBackground"), HG("dataBar"))
     B.Note("Data bar note")
     B.Section("Interface")
+    B.Check("Hide the red error messages (not ready yet, out of range...)", AGT("hideErrors"), AS("hideErrors"))
     B.Check("Frame rate and latency (element)", AG("fps"), AS("fps"))
     B.Check("Coordinates under the world map", AG("mapCoords"), AS("mapCoords"))
 end
@@ -2287,6 +2354,8 @@ PAGES.look = function(B, db)
     B.Check("Hide while moving out of combat", G("hideMoving"), GS("hideMoving"), NotAlways)
     B.Check("Hide in inns and capitals", G("hideResting"), GS("hideResting"), NotAlways)
     B.Check("Fade when idle out of combat", G("idleFade"), GS("idleFade"), NotAlways)
+    B.Check("A hidden element comes back when the mouse passes over it", S("hoverReveal"), SS("hoverReveal"), NotAlways)
+    B.Note("Hover reveal note")
     B.Section("Timing")
     B.Slider("Stay visible after combat / damage (s)", G("fadeDelay"), GS("fadeDelay"), 0, 30, 1, "%d", NotAlways)
     B.Slider("Fade-out time (s)", G("fadeOutTime"), GS("fadeOutTime"), 0, 3, 0.1, "%.1f")
@@ -2517,6 +2586,9 @@ local function ShowPage(key)
         b.bar:SetShown(on)
         b.bg:SetShown(on)
         if on then b.text:SetTextColor(GOLD_R, GOLD_G, GOLD_B) else b.text:SetTextColor(0.78, 0.78, 0.74) end
+        if b.dot then
+            if on then b.dot:SetVertexColor(GOLD_R, GOLD_G, GOLD_B) else b.dot:SetVertexColor(0.6, 0.6, 0.56) end
+        end
     end
     for _, cat in ipairs(CATEGORIES) do
         if cat.key == key then pageTitle.key = cat.label; pageTitle:SetText(T(cat.label)) end
@@ -2608,7 +2680,7 @@ local BLOCK_PAGE = {
     groupFrames = { "group", "Group and raid frames" }, raidFrames = { "group", "Group and raid frames" },
     chatFrame = { "chat", "Chat" }, damageMeter = { "meter", "Damage meter" }, lootRoll = { "windows", "Loot rolls" }, combo = { "player", "Combo points" },
     threat = { "combat", "Threat" }, swing = { "combat", "Swing timer" },
-    callTotems = { "combat", "Shaman call totem bar" }, flight = { "world", "Flight timer" },
+    callTotems = { "combat", "Shaman call totem bar" }, flight = { "world", "Flight timer" }, mirror = { "world", "Breath bar" },
     lootFeed = { "tools", "Loot feed" }, junk = { "tools", "Junk items" }, fps = { "tools", "Interface" },
     kick = { "combat", "Interrupt" },
     dataBar = { "tools", "Data bar" }, selfText = { "combat", "Combat text" }, alerts = { "combat", "Alerts" },
@@ -2898,8 +2970,14 @@ local function BuildWindow()
         b.bar:SetWidth(3)
         local hl = Tex(b, "HIGHLIGHT", 1, 1, 1, 0.05)
         hl:SetAllPoints(b)
+        -- a small round bullet before each category name (gold on the open page)
+        b.dot = b:CreateTexture(nil, "OVERLAY")
+        b.dot:SetTexture("Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Markers\\circle.tga")
+        b.dot:SetSize(5, 5)
+        b.dot:SetPoint("CENTER", b, "LEFT", 14, 0)
+        b.dot:SetVertexColor(0.6, 0.6, 0.56)
         b.text = NewText(b, 13, "OVERLAY")
-        b.text:SetPoint("LEFT", b, "LEFT", 20, 0)
+        b.text:SetPoint("LEFT", b, "LEFT", 22, 0)
         b.text:SetPoint("RIGHT", b, "RIGHT", -8, 0)
         Track(b.text, cat.label)
         b:SetScript("OnClick", function() ShowPage(cat.key) end)

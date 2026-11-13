@@ -55,7 +55,7 @@ F("Free slots", "Emplacements libres", "Freie Plätze", "Casillas libres", "空�
     "الخانات الفارغة")
 F("Sort bags", "Trier les sacs", "Taschen sortieren", "Ordenar bolsas", "整理背包", "가방 정리", "Сортировать сумки",
     "バッグを整理", "ترتيب الحقائب")
-F("Sell junk", "Vendre les objets gris", "Plunder verkaufen", "Vender basura", "出售垃圾", "잡동사니 판매", "Продать хлам",
+F("Sell junk", "Vendre les objets à jeter", "Plunder verkaufen", "Vender basura", "出售垃圾", "잡동사니 판매", "Продать хлам",
     "ガラクタを売る", "بيع الخردة")
 F("Display", "Affichage", "Anzeige", "Visualización", "显示方式", "표시", "Отображение", "表示", "العرض")
 F("Categories", "Catégories", "Kategorien", "Categorías", "分类", "분류", "Категории", "カテゴリ", "الفئات")

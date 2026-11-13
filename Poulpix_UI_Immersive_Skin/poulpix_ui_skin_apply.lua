@@ -181,10 +181,27 @@ local function BlizzMoveHas(name)
     local ok, on = pcall(api.IsEnabled)
     return ok and on and BMF_FRAMES[name] or false
 end
+-- Windows another addon already moves itself. OpenMap moves the world map by its own title bar and puts
+-- its saved place back each time the map is placed (it hooks SetPoint): with our mover on top, every
+-- step of our drag was undone, so the map only moved when the grab landed on OpenMap's strip.
+local OWN_MOVER = { WorldMapFrame = { "OpenMap" } }
+local function AddonLoaded(addon)
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
+    if type(loaded) ~= "function" then return false end
+    local ok, on = pcall(loaded, addon)
+    return ok and on and true or false
+end
+local function OtherMover(name)
+    if BlizzMoveHas(name) then return true end
+    for _, addon in ipairs(OWN_MOVER[name] or {}) do
+        if AddonLoaded(addon) then return true end
+    end
+    return false
+end
 local function MakeMovable(f)
     local name = Call(f, "GetName")
     if type(name) ~= "string" or NO_MOVE[name] or moveHooked[f] then return end
-    if BlizzMoveHas(name) then return end
+    if OtherMover(name) then return end
     moveHooked[f] = true
     if not InCombatLockdown() then
         pcall(AddHandle, f)
@@ -225,8 +242,12 @@ local function QueueRecolor()
     if C_Timer and C_Timer.After then C_Timer.After(0, Run) else Run() end
 end
 ns.Skin_QueueRecolor = QueueRecolor
+local TIP_NAMES = {}
+for _, n in ipairs(TOOLTIPS or {}) do TIP_NAMES[n] = true end
 local function Window(f, opts)
     if not Usable(f) then return end
+    -- tooltips have their own theme (a quest or item link opens ItemRefTooltip, which has a close button)
+    if TypeOf(f) == "GameTooltip" or TIP_NAMES[Call(f, "GetName") or ""] then return end
     if dressed[f] then return end
     if InCombatLockdown() and Call(f, "IsProtected") then SK.pending = true return end
     local first = not dressed[f]
@@ -300,6 +321,7 @@ function ns.Skin_Apply(force)
     local s = ns.db.show
     for _, n in ipairs(TOOLTIPS) do pcall(SkinTooltip, _G[n]) end
     pcall(TooltipFonts, s.skinTooltips)
+    if SK.AuraTooltipStyle then pcall(SK.AuraTooltipStyle) end
     pcall(TooltipBar, s.skinTooltips)
     pcall(WindowFonts, s.skinWindows and s.windowFonts)
     pcall(DarkFonts, s.skinWindows)

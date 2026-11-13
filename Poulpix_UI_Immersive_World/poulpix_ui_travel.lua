@@ -440,10 +440,7 @@ function ns.Travel_Init()
         pcall(UpdateFlight)
     end)
     local acc = 0
-    ev:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.2 then return end
-        acc = 0
+    ns.Tick.Every("travel:ev", 0.2, function(_, dt)
         if ns.db and C().flight then pcall(UpdateFlight) end
     end)
     ns.Travel_Apply()

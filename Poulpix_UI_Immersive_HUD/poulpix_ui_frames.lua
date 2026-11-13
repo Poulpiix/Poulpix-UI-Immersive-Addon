@@ -295,6 +295,7 @@ local function StepSmooth(sb, state, dt)
         local d = state.target - state.shown
         if math.abs(d) < 0.0001 then
             state.shown = state.target
+            state.target = nil
         else
             state.shown = state.shown + d * math.min(1, dt * 8)
         end
@@ -328,7 +329,8 @@ local function MakeBar(parent, smooth)
     b.sb:SetValue(1)
     if smooth then
         b.sb:SetFrameLevel(b.trail:GetFrameLevel() + 1)
-        b.frame:SetScript("OnUpdate", function(_, dt) b:Tick(dt) end)
+        -- the tick only runs while something moves (Bar:Arm), not every frame for every bar
+        b.tickFn = function(_, dt) b:Tick(dt) end
     end
     return b
 end
@@ -510,6 +512,14 @@ end
 function ns.CastShape(group)
     return ns.BarShape(group)
 end
+local function SameValue(a, b, c, d) return a == b and c == d end
+function Bar:Arm()
+    if self.armed or not self.tickFn then return end
+    self.armed = true
+    -- idle for a while: the first change reaches the trail at once, as it did with an always-on tick
+    self.trailT = TRAIL_DELAY
+    self.frame:SetScript("OnUpdate", self.tickFn)
+end
 function Bar:Tick(dt)
     StepSmooth(self.sb, self.mainState, dt)
     StepSmooth(self.trail, self.trailState, dt * 0.6)
@@ -518,6 +528,10 @@ function Bar:Tick(dt)
         self.trailT = 0
         SetSmooth(self.trail, self.trailState, self.trailPending)
         self.trailPending = nil
+    end
+    if self.trailPending == nil and self.mainState.target == nil and self.trailState.target == nil then
+        self.armed = nil
+        self.frame:SetScript("OnUpdate", nil)
     end
 end
 function Bar:Snap()
@@ -543,7 +557,13 @@ function Bar:Set(cur, max, fr, fg, fb, fa, br, bgc, bb, ba)
     if smooth then
         SetSmooth(self.sb, self.mainState, cur)
         self.trail:SetMinMaxValues(0, max)
-        self.trailPending = cur
+        -- the same value again (most updates) arms nothing; a secret value counts as a change
+        local okSame, same = pcall(SameValue, cur, self.lastCur, max, self.lastMax)
+        if not (okSame and same and self.trailPending == nil) then
+            self.trailPending = cur
+            self:Arm()
+        end
+        self.lastCur, self.lastMax = cur, max
         local tr, tg, tb, ta = Col("trail")
         self.trail:SetStatusBarColor(tr, tg, tb, ta)
         self.trail:Show()
@@ -605,6 +625,7 @@ function Bar:Overlay(unit, max, wantAbsorb, wantHeal, fake)
     Feed(o.heal, wantHeal, UnitGetIncomingHeals, "incomingHeal", 0.25)
 end
 local function SaveBlockPosition(f)
+    if rawget(f, "placeSelf") then return end
     local point, rel, relPoint, x, y = f:GetPoint(1)
     if not point or not x then return end
     if rel and rel ~= UIParent then return end
@@ -643,6 +664,7 @@ local function KeyMover()
         if not take then return end
         if key == "ESCAPE" then SelectBlock(nil) return end
         local step = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
+        if rawget(f, "beforeKeyMove") then pcall(f.beforeKeyMove) end
         local d = ns.db.blocks[f.key]
         if not d then return end
         d.x = math.floor(((d.x or 0) + mv[1] * step) * 10 + 0.5) / 10
@@ -722,9 +744,21 @@ local function CreateBlock(key, label, round, parent, maskHost)
     blocks[key] = f
     return f
 end
+-- Every element calls this on each refresh (some 20 times a second), and redrawing the masks walks
+-- every element and lays out its brush plate: only a change of content or visibility asks for it,
+-- and all the changes of one frame share one redraw on the next frame.
+local maskFlush = CreateFrame("Frame")
+maskFlush:Hide()
+maskFlush:SetScript("OnUpdate", function(self)
+    self:Hide()
+    if ns.Frames_UpdateMasks then pcall(ns.Frames_UpdateMasks) end
+end)
 local function SetContent(f, has)
+    local shown = f:IsShown() and true or false
     f.hasContent = has
-    ns.Frames_UpdateMasks()
+    if rawget(f, "maskHas") == has and rawget(f, "maskShown") == shown then return end
+    f.maskHas, f.maskShown = has, shown
+    maskFlush:Show()
 end
 local function MakeButton(name, parent, label, width, height)
     local ok, b = pcall(CreateFrame, "Button", name, parent, "UIPanelButtonTemplate")
@@ -868,9 +902,12 @@ function ns.Frames_UpdateMasks()
 end
 function ns.Frames_SetFit(f, at, box)
     if not box then
+        -- the brush plate goes back from the fitted box to the element: redraw on the next frame
+        if rawget(f, "fitOn") then maskFlush:Show() end
         f.fitOn = false
         return
     end
+    if not rawget(f, "fitOn") then maskFlush:Show() end
     if not rawget(f, "fitFrame") then
         f.fitFrame = CreateFrame("Frame", nil, f.maskHost or ns.maskFrame)
         f.fitFrame:EnableMouse(false)
@@ -1444,7 +1481,6 @@ local function CreateClockBlock()
 end
 local DECOR = { "MinimapBorder", "MinimapBorderTop", "MinimapZoomIn", "MinimapZoomOut", "MiniMapWorldMapButton", "MinimapCompassTexture" }
 local CORNER = {
-    { "MiniMapMailFrame", "BOTTOMLEFT", 2, 2 },
     { "MiniMapBattlefieldFrame", "BOTTOMRIGHT", -2, 2 },
     { "MiniMapTracking", "TOPLEFT", 2, -2 },
     { "GameTimeFrame", "TOPRIGHT", 0, 0 },
@@ -1642,6 +1678,8 @@ function ns.Frames_ApplyMinimap()
         f.border:SetVertexColor(Col("minimapBorder"))
         f.border:Show()
         pcall(ApplyQueueIcons)
+        if ns.Frames_MinimapBag then ns.Frames_MinimapBag() end
+        if ns.Frames_MinimapMail then ns.Frames_MinimapMail() end
     elseif f.captured then
         f.captured = false
         for obj, o in pairs(minimapOrig) do
@@ -1667,6 +1705,8 @@ function ns.Frames_ApplyMinimap()
         pcall(Minimap.SetHitRectInsets, Minimap, 0, 0, 0, 0)
         GetMinimapShape = blizzardShape
         f.border:Hide()
+        if ns.Frames_MinimapBag then ns.Frames_MinimapBag() end
+        if ns.Frames_MinimapMail then ns.Frames_MinimapMail() end
         pcall(ApplyQueueIcons)
     else
         pcall(ApplyQueueIcons)
@@ -1677,43 +1717,614 @@ ns.minimapAddonButtons = addonButtons
 local function IsBlizzardMinimapName(n)
     return n:find("^MiniMap") or n:find("^Minimap") or n:find("^GameTime") or n:find("^TimeManager")
         or n:find("^Queue") or n:find("^GuildInstance") or n:find("^PoulpixUI") or n:find("^GarrisonLandingPage")
-        or n:find("^ExpansionLandingPage")
+        or n:find("^ExpansionLandingPage") or n:find("^AddonCompartment")
 end
+-- Map pins of other addons (quest givers, herbs, notes) are children of the minimap too: they are
+-- never taken for addon buttons, so they stay on the map, visible.
+local PIN_WORDS = { "pin", "node", "note", "questie", "gathermate", "handynotes", "tomtom", "hbd", "routes",
+    "waypoint", "arrow", "blip", "poi" }
+local function DBIconButtons()
+    local set = {}
+    local ls = rawget(_G, "LibStub")
+    if type(ls) ~= "table" or type(ls.GetLibrary) ~= "function" then return set end
+    local ok, lib = pcall(ls.GetLibrary, ls, "LibDBIcon-1.0", true)
+    if ok and type(lib) == "table" and type(lib.objects) == "table" then
+        for _, b in pairs(lib.objects) do
+            if type(b) == "table" then set[b] = true end
+        end
+    end
+    return set
+end
+local function IsAddonButton(c, dbi)
+    if dbi[c] then return true end
+    local n = c.GetName and c:GetName()
+    if type(n) ~= "string" or IsBlizzardMinimapName(n) then return false end
+    if n:find("^LibDBIcon10_") then return true end
+    local ln = n:lower()
+    for _, w in ipairs(PIN_WORDS) do
+        if ln:find(w, 1, true) then return false end
+    end
+    local ot = c.GetObjectType and c:GetObjectType()
+    if ot ~= "Button" and ot ~= "CheckButton" and ot ~= "Frame" then return false end
+    local w, h = c:GetWidth() or 0, c:GetHeight() or 0
+    return w >= 20 and h >= 20 and w <= 48 and h <= 48
+end
+local MinimapBag
 function ns.Frames_ScanMinimapButtons()
     local f = blocks.minimap
     if not f or not f.captured then return end
+    local dbi = DBIconButtons()
     for _, parent in ipairs({ Minimap, MinimapCluster, MinimapBackdrop }) do
         if parent and parent.GetChildren then
             for _, c in ipairs({ parent:GetChildren() }) do
-                local n = c.GetName and c:GetName()
-                if n and not IsBlizzardMinimapName(n) and not addonButtons[c] then
-                    addonButtons[c] = true
+                if not addonButtons[c] then
+                    local ok, yes = pcall(IsAddonButton, c, dbi)
+                    if ok and yes then addonButtons[c] = true end
                 end
             end
         end
     end
+    local bagged = MinimapBag and MinimapBag.On()
     for c in pairs(addonButtons) do
-        pcall(function()
-            if c:GetParent() ~= Minimap then c:SetParent(Minimap) end
-            c:SetFrameStrata("MEDIUM")
-            c:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-        end)
+        if not bagged then
+            pcall(function()
+                if c:GetParent() ~= Minimap then c:SetParent(Minimap) end
+                c:SetFrameStrata("MEDIUM")
+                c:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+            end)
+        end
     end
+    if MinimapBag then pcall(MinimapBag.Sync) end
 end
 UpdateMinimapButtonsAlpha = function(f)
+    local bagged = MinimapBag and MinimapBag.On()
     local show = ns.db.show.minimapButtons or ns.state.unlocked
     if not show then
         show = f:IsMouseOver(30, -30, -30, 30)
-        if not show then
+        if not show and bagged then show = MinimapBag.Open() end
+        if not show and not bagged then
             for c in pairs(addonButtons) do
                 if c:IsShown() and c:IsMouseOver() then show = true break end
             end
         end
     end
     local a = show and 1 or 0
+    if bagged then
+        -- in the bag the buttons are always opaque (the bag itself opens and closes); the bag's
+        -- button on the minimap follows the "always visible / on mouse over" setting
+        MinimapBag.SetToggleAlpha(MinimapBag.Free() and 1 or a)
+        a = 1
+    end
     for c in pairs(addonButtons) do
+        if bagged then
+            local fo = rawget(c, "fadeOut")
+            if type(fo) == "table" and fo.IsPlaying and fo:IsPlaying() then pcall(fo.Stop, fo) end
+        end
         if c:GetAlpha() ~= a then c:SetAlpha(a) end
     end
+end
+-- Pieces of the minimap (the bag's button, the mail icon): each is a HUD element of the unlock mode,
+-- on the minimap at its own corner offset until the player drags it (or moves it with the arrow keys)
+-- while the HUD is unlocked; then at that place of the screen. Saved in ns.db.blocks[key]: onMap, and
+-- point (a corner of the screen) and x / y in UIParent units (so a new minimap scale does not move it). The block is a
+-- child of the minimap block: it fades and scales with the minimap.
+local CORNER_POINTS = { TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true }
+local function MinimapPiece(o)
+    local P = { key = o.key }
+    local block
+    function P.Cfg()
+        local all = ns.db.blocks
+        local d = all[o.key]
+        if type(d) ~= "table" then
+            d = { point = "BOTTOMLEFT", x = 0, y = 0, scale = 1, width = o.w, height = o.h, onMap = true }
+            all[o.key] = d
+        end
+        return d
+    end
+    function P.Free()
+        local d = ns.db and ns.db.blocks and ns.db.blocks[o.key]
+        return type(d) == "table" and d.onMap == false and type(d.x) == "number" and type(d.y) == "number" or false
+    end
+    -- kept from the nearest corner of the screen, so it stays at the same place by the minimap (and on
+    -- the screen) whatever the screen size
+    local function SaveHere()
+        local l, b, r, t = block:GetLeft(), block:GetBottom(), block:GetRight(), block:GetTop()
+        if not (l and b and r and t) then return end
+        local k = block:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        l, b, r, t = l * k, b * k, r * k, t * k
+        local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+        local right, top = (l + r) / 2 > W / 2, (b + t) / 2 > H / 2
+        local d = P.Cfg()
+        d.point = (top and "TOP" or "BOTTOM") .. (right and "RIGHT" or "LEFT")
+        d.x = math.floor((right and (r - W) or l) + 0.5)
+        d.y = math.floor((top and (t - H) or b) + 0.5)
+        d.onMap = false
+    end
+    function P.Place()
+        if not block or (block.overlay and block.overlay.moving) then return end
+        local f = blocks.minimap
+        local w, h = o.w, o.h
+        if o.size then w, h = o.size() end
+        block:SetScale(1)
+        block:SetSize(w or 18, h or 18)
+        block:ClearAllPoints()
+        if P.Free() then
+            local d = P.Cfg()
+            local k = UIParent:GetEffectiveScale() / block:GetEffectiveScale()
+            local pt = CORNER_POINTS[d.point] and d.point or "BOTTOMLEFT"
+            block:SetPoint(pt, UIParent, pt, d.x * k, d.y * k)
+        else
+            local pt = o.point or "BOTTOMLEFT"
+            local dx, dy = o.dx, o.dy
+            if o.offset then dx, dy = o.offset() end
+            block:SetPoint(pt, f.area or f, pt, dx, dy)
+        end
+        -- above the minimap's own frame of the unlock mode, which covers this corner
+        local mo = rawget(f, "overlay")
+        if mo and block.overlay then block.overlay:SetFrameLevel(mo:GetFrameLevel() + 10) end
+    end
+    function P.Block()
+        if block then return block end
+        local f = blocks.minimap
+        P.Cfg()
+        block = CreateBlock(o.key, o.label, false, f)
+        block.noMask = true
+        block.autoSize = true
+        block.hasContent = false
+        block:SetFrameStrata(o.strata or f:GetFrameStrata())
+        block:SetFrameLevel(Minimap:GetFrameLevel() + 7)
+        block.placeSelf = P.Place
+        block.beforeKeyMove = function() if not P.Free() then SaveHere() end end
+        local ov = block.overlay
+        ov:HookScript("OnMouseDown", function(_, button)
+            if button == "LeftButton" then block.downX, block.downY = block:GetLeft(), block:GetBottom() end
+        end)
+        ov:HookScript("OnMouseUp", function()
+            local l, b = block:GetLeft(), block:GetBottom()
+            local x0, y0 = block.downX, block.downY
+            block.downX, block.downY = nil, nil
+            if l and b and x0 and y0 and (math.abs(l - x0) > 1 or math.abs(b - y0) > 1) then SaveHere() end
+            P.Place()
+            if o.moved then pcall(o.moved) end
+        end)
+        if ns.state and ns.state.unlocked then
+            ov:EnableMouse(true)
+            ov:Show()
+        end
+        if ns.Options_RegisterBlock then pcall(ns.Options_RegisterBlock, o.key, "minimap", "Minimap") end
+        P.Place()
+        return block
+    end
+    function P.Back()
+        P.Cfg().onMap = true
+        P.Place()
+        if o.moved then pcall(o.moved) end
+    end
+    return P
+end
+-- Addon buttons bag: every addon button of the minimap goes into one panel, opened by a small button
+-- on the minimap's left edge (on by default). The panel wears the window theme (brush plate, accent).
+do
+    local B = { orig = {}, hooked = {}, busy = false, sig = nil }
+    local panel, toggle
+    local CELL, PAD, COLS = 34, 8, 5
+    local function On()
+        local f = blocks.minimap
+        return ns.db and ns.db.show.minimap and ns.db.show.minimapBag ~= false and f and f.captured and true or false
+    end
+    local function Accent()
+        local SK = ns.SK
+        if SK and SK.Accent then
+            local ok, r, g, b, a = pcall(SK.Accent)
+            if ok and type(r) == "number" then return r, g, b, a or 0.8 end
+        end
+        return 1, 0.82, 0.2, 0.8
+    end
+    local flush = CreateFrame("Frame")
+    flush:Hide()
+    local function Changed()
+        if not B.busy then B.sig = nil; flush:Show() end
+    end
+    local function Members()
+        local list = {}
+        for c in pairs(addonButtons) do
+            if B.orig[c] and c:IsShown() then list[#list + 1] = c end
+        end
+        table.sort(list, function(a, b) return tostring(a:GetName() or "") < tostring(b:GetName() or "") end)
+        return list
+    end
+    local function Edges(p)
+        p.edges = {}
+        for i = 1, 4 do
+            local t = p:CreateTexture(nil, "BORDER", nil, 7)
+            t:SetTexture(WHITE)
+            p.edges[i] = t
+        end
+        local e = p.edges
+        e[1]:SetPoint("TOPLEFT"); e[1]:SetPoint("TOPRIGHT"); e[1]:SetHeight(1)
+        e[2]:SetPoint("BOTTOMLEFT"); e[2]:SetPoint("BOTTOMRIGHT"); e[2]:SetHeight(1)
+        e[3]:SetPoint("TOPLEFT"); e[3]:SetPoint("BOTTOMLEFT"); e[3]:SetWidth(1)
+        e[4]:SetPoint("TOPRIGHT"); e[4]:SetPoint("BOTTOMRIGHT"); e[4]:SetWidth(1)
+    end
+    local function Paint()
+        if not panel then return end
+        local r, g, b, a = Accent()
+        local br, bg, bb, ba = Col("menuBg")
+        local model = ns.BrushForWindow and ns.BrushForWindow("PoulpixUIMinimapBag")
+        if model and panel.plate and ns.Brush_Layout then
+            pcall(ns.Brush_Layout, panel.plate, panel, model, 0, 0, 0, ns.PlateStrength(1), ns.Brush_BodyPad(panel))
+            panel.bg:SetVertexColor(0, 0, 0, 0)
+            for _, t in ipairs(panel.edges) do t:SetVertexColor(r, g, b, 0) end
+        else
+            if panel.plate and ns.Brush_Hide then pcall(ns.Brush_Hide, panel.plate) end
+            panel.bg:SetVertexColor(br, bg, bb, ba)
+            for _, t in ipairs(panel.edges) do t:SetVertexColor(r, g, b, a) end
+        end
+        toggle.bg:SetVertexColor(br, bg, bb, 0.9)
+        for _, t in ipairs(toggle.edges) do t:SetVertexColor(r, g, b, a) end
+        for _, t in ipairs(toggle.dots) do t:SetVertexColor(r, g, b, 1) end
+    end
+    -- the bag's button: a minimap piece, top left corner by default (right of the game's tracking
+    -- button when that one is there, it sits in the same corner)
+    local function TrackingWidth()
+        local tr = rawget(_G, "MiniMapTracking")
+        if type(tr) ~= "table" or not tr.IsShown or not tr:IsShown() then return 0 end
+        local ok, w = pcall(tr.GetWidth, tr)
+        return ok and type(w) == "number" and w or 0
+    end
+    local piece = MinimapPiece({ key = "minimapBag", label = "Addon buttons", point = "TOPLEFT", w = 18, h = 18,
+        offset = function()
+            local tw = TrackingWidth()
+            return (tw > 0 and tw + 4 or 3), -3
+        end,
+        strata = "MEDIUM", moved = function() if B.Layout then B.Layout(true) end end })
+    local holder
+    local function Holder()
+        holder = piece.Block()
+        return holder
+    end
+    local function IsFree() return piece.Free() end
+    local function PlaceHolder() piece.Place() end
+    function B.BackOnMap() piece.Back() end
+    local function Build(f)
+        if panel then return end
+        panel = CreateFrame("Frame", "PoulpixUIMinimapBag", UIParent)
+        panel:SetFrameStrata("DIALOG")
+        panel:EnableMouse(true)
+        panel:SetClampedToScreen(true)
+        panel:Hide()
+        panel.bg = panel:CreateTexture(nil, "BACKGROUND", nil, -7)
+        panel.bg:SetTexture(WHITE)
+        panel.bg:SetAllPoints(panel)
+        if ns.Brush_Plate then
+            local ok, pl = pcall(ns.Brush_Plate, panel, "BACKGROUND", -8)
+            if ok and type(pl) == "table" then panel.plate = pl end
+        end
+        Edges(panel)
+        panel.empty = panel:CreateFontString(nil, "OVERLAY")
+        ns.SetFont(panel.empty, 11, "")
+        panel.empty:SetPoint("CENTER")
+        panel.empty:SetTextColor(0.8, 0.78, 0.72)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "PoulpixUIMinimapBag") end
+        -- closes by itself on a click anywhere else on the screen (GLOBAL_MOUSE_DOWN; without that event,
+        -- a mouse button watch that runs only while the bag is open)
+        local watch = CreateFrame("Frame")
+        local function ClickedAway()
+            if not panel:IsShown() then return end
+            if panel:IsMouseOver() or (toggle and toggle:IsMouseOver()) or B.OverMenu() then return end
+            panel:Hide()
+        end
+        local hasEvent = pcall(watch.RegisterEvent, watch, "GLOBAL_MOUSE_DOWN")
+        if hasEvent then
+            watch:SetScript("OnEvent", ClickedAway)
+        else
+            local was = false
+            panel:SetScript("OnUpdate", function()
+                local down = IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
+                if down and not was then ClickedAway() end
+                was = down and true or false
+            end)
+        end
+        toggle = CreateFrame("Button", "PoulpixUIMinimapBagButton", Holder())
+        toggle:SetAllPoints(holder)
+        toggle:RegisterForClicks("AnyUp")
+        toggle.bg = toggle:CreateTexture(nil, "BACKGROUND")
+        toggle.bg:SetTexture(WHITE)
+        toggle.bg:SetAllPoints(toggle)
+        Edges(toggle)
+        toggle.dots = {}
+        for i = 1, 4 do
+            local t = toggle:CreateTexture(nil, "ARTWORK")
+            t:SetTexture(WHITE)
+            t:SetSize(4, 4)
+            t:SetPoint("CENTER", toggle, "CENTER", (i % 2 == 1) and -3 or 3, (i <= 2) and 3 or -3)
+            toggle.dots[i] = t
+        end
+        toggle.hl = toggle:CreateTexture(nil, "HIGHLIGHT")
+        toggle.hl:SetTexture(WHITE)
+        toggle.hl:SetAllPoints(toggle)
+        toggle.hl:SetVertexColor(1, 1, 1, 0.12)
+        toggle:SetScript("OnClick", function()
+            if panel:IsShown() then panel:Hide() else B.Layout(true); panel:Show() end
+        end)
+        toggle:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetText(ns.T("Addon buttons"), 1, 1, 1)
+            GameTooltip:AddLine(ns.T("Click: show or hide the buttons of your addons."), 0.8, 0.78, 0.72, true)
+            GameTooltip:AddLine(ns.T("Unlock the HUD to move this button."), 0.8, 0.78, 0.72, true)
+            GameTooltip:Show()
+        end)
+        toggle:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        Paint()
+    end
+    -- one button into the bag: its place on the minimap is kept to give it back when the bag is off
+    local function Take(c)
+        if B.orig[c] then return end
+        local pts = {}
+        for i = 1, (c.GetNumPoints and c:GetNumPoints() or 0) do pts[i] = { c:GetPoint(i) } end
+        -- the game reads the lock with HasFixedFrameStrata / HasFixedFrameLevel; without a reader the
+        -- lock is assumed for LibDBIcon buttons (they always set it)
+        local function Locked(has, is)
+            for _, m in ipairs({ has, is }) do
+                if type(c[m]) == "function" then
+                    local ok, v = pcall(c[m], c)
+                    if ok then return v and true or false end
+                end
+            end
+            local n = c.GetName and c:GetName()
+            return type(n) == "string" and n:find("^LibDBIcon10_") ~= nil
+        end
+        local fixS = Locked("HasFixedFrameStrata", "IsFixedFrameStrata")
+        local fixL = Locked("HasFixedFrameLevel", "IsFixedFrameLevel")
+        B.orig[c] = { parent = c:GetParent(), points = pts, scale = c:GetScale(), strata = c:GetFrameStrata(),
+            level = c:GetFrameLevel(), fixS = fixS, fixL = fixL }
+        -- LibDBIcon locks its buttons to MEDIUM, level 8: unlocked while in the bag (DIALOG), or they
+        -- stay under the bag's plate, dark and out of reach of the mouse
+        if c.SetFixedFrameStrata then pcall(c.SetFixedFrameStrata, c, false) end
+        if c.SetFixedFrameLevel then pcall(c.SetFixedFrameLevel, c, false) end
+        -- LibDBIcon buttons are dragged around the minimap: no dragging inside the bag
+        if c.RegisterForDrag then pcall(c.RegisterForDrag, c) end
+        if not B.hooked[c] and ns.HSF then
+            B.hooked[c] = true
+            for _, m in ipairs({ "SetPoint", "SetParent", "Show", "Hide" }) do
+                pcall(ns.HSF, c, m, function() if On() and B.orig[c] then Changed() end end)
+            end
+            -- a click on an addon's button closes the bag (after the addon has run its click)
+            local ot = c.GetObjectType and c:GetObjectType()
+            local script = (ot == "Button" or ot == "CheckButton") and "OnClick" or "OnMouseUp"
+            pcall(c.HookScript, c, script, function(_, button)
+                if On() and B.orig[c] then B.AfterClick(button) end
+            end)
+        end
+    end
+    local function GiveBack()
+        B.busy = true
+        for c, o in pairs(B.orig) do
+            pcall(function()
+                c:SetParent(o.parent or Minimap)
+                c:SetScale(o.scale or 1)
+                if o.strata then c:SetFrameStrata(o.strata) end
+                if o.level then c:SetFrameLevel(o.level) end
+                if o.fixS and c.SetFixedFrameStrata then c:SetFixedFrameStrata(true) end
+                if o.fixL and c.SetFixedFrameLevel then c:SetFixedFrameLevel(true) end
+                c:ClearAllPoints()
+                for _, pt in ipairs(o.points) do c:SetPoint(unpack(pt)) end
+                if c.RegisterForDrag then c:RegisterForDrag("LeftButton") end
+            end)
+        end
+        B.busy = false
+        wipe(B.orig)
+        B.sig = nil
+    end
+    function B.Layout(force)
+        if not panel or not On() then return end
+        local list = Members()
+        local names = {}
+        for i, c in ipairs(list) do names[i] = tostring(c:GetName() or i) end
+        local sig = table.concat(names, "|")
+        if not force and sig == B.sig then return end
+        B.sig = sig
+        local n = #list
+        local cols = math.max(1, math.min(COLS, n))
+        local rows = math.max(1, math.ceil(n / cols))
+        B.busy = true
+        for i, c in ipairs(list) do
+            pcall(function()
+                local w, h = c:GetWidth() or CELL, c:GetHeight() or CELL
+                local sc = math.min(1, (CELL - 4) / math.max(w, h, 1))
+                if c:GetParent() ~= panel then c:SetParent(panel) end
+                c:SetScale(sc)
+                if c.SetFixedFrameStrata then c:SetFixedFrameStrata(false) end
+                if c.SetFixedFrameLevel then c:SetFixedFrameLevel(false) end
+                c:SetFrameStrata("DIALOG")
+                c:SetFrameLevel(panel:GetFrameLevel() + 3)
+                local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+                local x = PAD + col * CELL + (CELL - w * sc) / 2
+                local y = PAD + row * CELL + (CELL - h * sc) / 2
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", panel, "TOPLEFT", x / sc, -y / sc)
+            end)
+        end
+        B.busy = false
+        -- a button that still refuses the bag's strata: the bag goes under it instead of covering it
+        local low
+        for _, c in ipairs(list) do
+            local okS, st = pcall(c.GetFrameStrata, c)
+            if okS and st ~= "DIALOG" then low = low or c end
+        end
+        if low then
+            pcall(function()
+                panel:SetFrameStrata(low:GetFrameStrata())
+                panel:SetFrameLevel(math.max(0, (low:GetFrameLevel() or 8) - 4))
+            end)
+        elseif panel:GetFrameStrata() ~= "DIALOG" then
+            panel:SetFrameStrata("DIALOG")
+        end
+        if n == 0 then
+            panel.empty:SetText(ns.T("No addon buttons"))
+            panel.empty:Show()
+            panel:SetSize(150, 36)
+        else
+            panel.empty:Hide()
+            panel:SetSize(PAD * 2 + cols * CELL, PAD * 2 + rows * CELL)
+        end
+        -- opens towards the middle of the screen: beside the minimap, or beside the button once moved
+        local f = blocks.minimap
+        panel:ClearAllPoints()
+        local ux, uy = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+        local us = UIParent:GetEffectiveScale()
+        if IsFree() and toggle then
+            local tx, ty = toggle:GetCenter()
+            local ts = toggle:GetEffectiveScale()
+            local right = tx and tx * ts > ux * us / 2
+            local low = ty and ty * ts < uy * us / 2
+            local v = low and "BOTTOM" or "TOP"
+            panel:SetPoint(v .. (right and "RIGHT" or "LEFT"), toggle, v .. (right and "LEFT" or "RIGHT"), right and -6 or 6, 0)
+        else
+            local anchor = f.area or f
+            local cx = f:GetCenter()
+            if cx and cx * f:GetEffectiveScale() > ux * us / 2 then
+                panel:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -6, 0)
+            else
+                panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 0)
+            end
+        end
+        Paint()
+    end
+    flush:SetScript("OnUpdate", function(self)
+        self:Hide()
+        pcall(B.Layout)
+    end)
+    function B.Sync(full)
+        local f = blocks.minimap
+        if not On() then
+            if holder then holder:Hide() end
+            if panel then panel:Hide() end
+            if next(B.orig) then GiveBack() end
+            return
+        end
+        Build(f)
+        for c in pairs(addonButtons) do Take(c) end
+        PlaceHolder()
+        holder:Show()
+        toggle:Show()
+        if full then Paint() end
+        B.Layout(full)
+    end
+    -- a menu opened by an addon's button (right click, most often): the bag waits for it
+    function B.OverMenu(onlyOpen)
+        for i = 1, 3 do
+            local l = rawget(_G, "DropDownList" .. i)
+            if type(l) == "table" and l:IsShown() and (onlyOpen or l:IsMouseOver()) then return true end
+        end
+        local ok, open = pcall(function()
+            local mgr = Menu and Menu.GetManager and Menu.GetManager()
+            local m = mgr and mgr.GetOpenMenu and mgr:GetOpenMenu()
+            return m and (onlyOpen or (m.IsMouseOver and m:IsMouseOver())) and true or false
+        end)
+        return ok and open or false
+    end
+    local closer = CreateFrame("Frame")
+    closer:Hide()
+    closer:SetScript("OnUpdate", function(self)
+        self:Hide()
+        if panel and panel:IsShown() and not B.OverMenu(true) then panel:Hide() end
+    end)
+    function B.AfterClick() closer:Show() end
+    function B.On() return On() end
+    function B.Open() return panel and panel:IsShown() or false end
+    -- moved away from the minimap: always visible (the minimap's mouse over no longer reaches it)
+    function B.Free() return IsFree() end
+    function B.SetToggleAlpha(a)
+        if not toggle then return end
+        if ns.state.unlocked then a = 1 end
+        if math.abs(toggle:GetAlpha() - a) > 0.01 then toggle:SetAlpha(a) end
+    end
+    MinimapBag = B
+    ns.Frames_MinimapBag = function() pcall(B.Sync, true) end
+    ns.Frames_MinimapBagBack = function() pcall(B.BackOnMap) end
+end
+-- The mail icon: a minimap piece of its own, in the minimap's bottom right corner by default. The game shows and
+-- hides it; we only give it its place (and give it back when the minimap is no longer ours).
+do
+    local busy, orig, hooked = false, nil, false
+    local function MailFrame()
+        local m = rawget(_G, "MiniMapMailFrame")
+        if type(m) == "table" then return m end
+        local ind = MinimapCluster and rawget(MinimapCluster, "IndicatorFrame")
+        m = type(ind) == "table" and rawget(ind, "MailFrame")
+        return type(m) == "table" and m or nil
+    end
+    local function Size()
+        local m = MailFrame()
+        local w, h, sc = 24, 24, 1
+        if m then
+            pcall(function() w, h, sc = m:GetWidth(), m:GetHeight(), m:GetScale() end)
+        end
+        if type(w) ~= "number" or w <= 1 then w = 24 end
+        if type(h) ~= "number" or h <= 1 then h = 24 end
+        return w * (sc or 1), h * (sc or 1)
+    end
+    -- bottom right corner by default
+    local piece = MinimapPiece({ key = "minimapMail", label = "Mail icon", point = "BOTTOMRIGHT", dx = -2, dy = 2,
+        w = 24, h = 24, size = Size })
+    local Apply
+    local again = CreateFrame("Frame")
+    again:Hide()
+    again:SetScript("OnUpdate", function(self) self:Hide(); pcall(Apply) end)
+    Apply = function(light)
+        local f = blocks.minimap
+        local m = MailFrame()
+        if not (f and m) then return end
+        if InCombatLockdown() and m.IsProtected and m:IsProtected() then return end
+        local ours = f.captured and ns.db.show.minimap and true or false
+        if ours then
+            if not orig then
+                local pts = {}
+                for i = 1, (m:GetNumPoints() or 0) do pts[i] = { m:GetPoint(i) } end
+                orig = { parent = m:GetParent(), points = pts, strata = m:GetFrameStrata(), level = m:GetFrameLevel() }
+            end
+            local block = piece.Block()
+            local okP, _, rel = pcall(m.GetPoint, m, 1)
+            -- the 1 s check (light) only acts when the game moved the icon away from its place
+            if light and okP and rel == block and m:GetParent() == f and m:GetNumPoints() == 1 then return end
+            piece.Place()
+            block:Show()
+            busy = true
+            pcall(function()
+                if m:GetParent() ~= f then m:SetParent(f) end
+                m:ClearAllPoints()
+                m:SetPoint("CENTER", block, "CENTER", 0, 0)
+                m:SetFrameStrata(f:GetFrameStrata())
+                m:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+            end)
+            busy = false
+            if not hooked and ns.HSF then
+                hooked = true
+                for _, meth in ipairs({ "SetPoint", "SetParent" }) do
+                    pcall(ns.HSF, m, meth, function() if not busy then again:Show() end end)
+                end
+            end
+        else
+            local block = blocks.minimapMail
+            if block then block:Hide() end
+            if orig then
+                busy = true
+                pcall(function()
+                    m:SetParent(orig.parent or MinimapCluster)
+                    m:ClearAllPoints()
+                    for _, pt in ipairs(orig.points) do m:SetPoint(unpack(pt)) end
+                    if orig.strata then m:SetFrameStrata(orig.strata) end
+                    if orig.level then m:SetFrameLevel(orig.level) end
+                end)
+                busy = false
+                orig = nil
+            end
+        end
+    end
+    ns.Frames_MinimapMail = function(light) pcall(Apply, light) end
+    ns.Frames_MinimapMailBack = function() pcall(piece.Back); pcall(Apply) end
 end
 function ns.Frames_ReassertMinimap()
     local f = blocks.minimap
@@ -1732,6 +2343,7 @@ function ns.Frames_ReassertMinimap()
         end
     end
     pcall(ApplyQueueIcons)
+    if ns.Frames_MinimapMail then ns.Frames_MinimapMail(true) end
 end
 local function CreateQuestBlock()
     local f = CreateBlock("quest", "Quest tracker", false)
@@ -2114,10 +2726,7 @@ function ns.Frames_UpdateQuest()
     if not itemDriver then
         itemDriver = CreateFrame("Frame")
         local acc = 0
-        itemDriver:SetScript("OnUpdate", function(_, dt)
-            acc = acc + dt
-            if acc < 0.1 then return end
-            acc = 0
+        ns.Tick.Every("frames:itemDriver", 0.1, function(_, dt)
             local q = blocks.quest
             if #itemButtons == 0 then return end
             local a = (q and q:IsVisible() and q:GetEffectiveAlpha()) or 0
@@ -2710,7 +3319,18 @@ CreatePlayerAuraBlocks = function()
     end
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("PLAYER_REGEN_DISABLED")
-    ev:SetScript("OnEvent", function()
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_ENABLED" then
+            -- the game's aura container is let go after a fight: put our mouse slots back right away
+            -- (they were only restored on the next aura change, which can be an hour away)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.2, function()
+                    if not InCombatLockdown() and ns.Frames_UpdateAuraBlocks then pcall(ns.Frames_UpdateAuraBlocks, "player") end
+                end)
+            end
+            return
+        end
         for _, s in ipairs(blocks.pbuffs.slots) do s:SetAttribute("spell", nil); s:SetAttribute("target-slot", nil) end
     end)
 end
@@ -2727,6 +3347,8 @@ local function LayoutPlayerAuraSlots(f)
             s:RegisterForClicks("RightButtonUp")
             s:SetAttribute("unit", "player")
             s:SetAttribute("type2", "cancelaura")
+            -- the slot only takes the right click: hovering is left to the buff cell above it
+            if s.SetMouseMotionEnabled then pcall(s.SetMouseMotionEnabled, s, false) end
             s.i = i
             s:SetScript("OnEnter", function(self)
                 local a = f.row[self.i]
@@ -2751,7 +3373,10 @@ local function LayoutPlayerAuraSlots(f)
                 elseif cfg.align == "right" then x = w / 2 - size - col * step
                 else x = -(per * size + (per - 1) * gap) / 2 + col * step end
                 s:ClearAllPoints()
-                s:SetWidth(size)
+                -- "bars" style: the slot covers the icon and its name and bar, like the cell it sits on
+                local itemW = (cfg.style == "bars") and (size + 5 + (cfg.barWidth or 110)) or size
+                if cfg.style == "bars" and cfg.align == "right" then x = x - (itemW - size) end
+                s:SetWidth(itemW)
                 s:SetHeight(size)
                 if above then
                     s:SetPoint("BOTTOMLEFT", f.edge, "TOP", (cfg.x or 0) + x, (cfg.y or 0) + line * step)
@@ -2797,7 +3422,18 @@ function ns.Frames_UpdateAuraBlocks(unit)
                 for _, a in ipairs(f.row) do a:EnableMouse(mouse) end
             end
             if key == "pbuffs" then
-                for _, a in ipairs(f.row) do a:EnableMouse(false) end
+                -- tooltips come from the cells themselves (hover only, over the icon and its name and bar),
+                -- clicks go through them to the secure slots below (right click cancels the buff)
+                local cfg = PlayerAuraCfg(f)
+                local extra = (cfg.style == "bars") and (5 + (cfg.barWidth or 110)) or 0
+                for _, a in ipairs(f.row) do
+                    a:EnableMouse(mouse)
+                    if a.SetMouseClickEnabled then pcall(a.SetMouseClickEnabled, a, false) end
+                    if a.SetHitRectInsets then
+                        if cfg.align == "right" then pcall(a.SetHitRectInsets, a, -extra, 0, 0, 0)
+                        else pcall(a.SetHitRectInsets, a, 0, -extra, 0, 0) end
+                    end
+                end
                 if not InCombatLockdown() then
                     local engineOn = rawget(f.row, "engineOn") and true or false
                     if engineOn then
@@ -2836,10 +3472,7 @@ end
 do
     local poll = CreateFrame("Frame")
     local acc, last, lastRestricted = 0, nil, nil
-    poll:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 1 then return end
-        acc = 0
+    ns.Tick.Every("frames:poll", 1, function(_, dt)
         if not ns.db or not ns.db.show.playerAuras or ns.state.sim then return end
         local r = ns.AurasRestricted and ns.AurasRestricted() or false
         if r ~= lastRestricted then
@@ -2884,7 +3517,7 @@ function ns.Frames_BlizzardAuras()
 end
 ns.LAYER_KEYS = { "location", "pbuffs", "pdebuffs", "target", "tcast", "tbuffs", "tdebuffs", "focus", "fcast", "fbuffs", "fdebuffs", "player", "icon", "power", "cast", "minimap", "clock", "quest", "prompts",
     "xp", "bar1", "bar2", "bar3", "bar4", "bar5", "bar6", "bar7", "bar8", "stance", "pet", "micro", "bags", "groupBadge", "tot", "petHp", "combo",
-    "threat", "swing", "callTotems", "flight", "lootFeed", "junk", "fps", "kick", "dataBar", "selfText", "alerts", "mobility", "crosshair" }
+    "threat", "swing", "callTotems", "flight", "mirror", "lootFeed", "junk", "fps", "kick", "dataBar", "selfText", "alerts", "mobility", "crosshair" }
 ns.LAYER_COUNT = 8
 local LAYER_STEP = 100
 local function SetLevelTree(f, level, depth)
@@ -2954,7 +3587,10 @@ function ns.Frames_ApplyLayout()
     pcall(ns.Layers_Apply)
     for key, f in pairs(blocks) do
         local d = ns.db.blocks[key]
-        if not f.secureAnchored and not (f.lockInCombat and InCombatLockdown()) then
+        -- an element that places itself (the minimap bag's button, on the minimap until moved)
+        if rawget(f, "placeSelf") then
+            pcall(f.placeSelf)
+        elseif not f.secureAnchored and not (f.lockInCombat and InCombatLockdown()) then
             f:SetScale(d.scale)
             f:ClearAllPoints()
             f:SetPoint(d.point, UIParent, d.point, d.x, d.y)

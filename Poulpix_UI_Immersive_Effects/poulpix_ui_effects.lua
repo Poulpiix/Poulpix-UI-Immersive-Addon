@@ -120,10 +120,7 @@ function ns.Effects_Remove(i)
 end
 local ticker = CreateFrame("Frame")
 local acc = 0
-ticker:SetScript("OnUpdate", function(_, dt)
-    acc = acc + dt
-    if acc < 0.1 then return end
-    acc = 0
+ns.Tick.Every("effects:ticker", 0.1, function(_, dt)
     local list = ns.db and ns.db.fx and ns.db.fx.list
     if not list or not ns.FX_Check then return end
     local preview = ns.Preview and ns.Preview()
@@ -212,10 +209,7 @@ local function Handle(i)
 end
 local hacc = 0
 local hdriver = CreateFrame("Frame")
-hdriver:SetScript("OnUpdate", function(_, dt)
-    hacc = hacc + dt
-    if hacc < 0.1 then return end
-    hacc = 0
+ns.Tick.Every("effects:hdriver", 0.1, function(_, dt)
     local list = (ns.db and ns.db.fx and ns.db.fx.list) or {}
     local unlocked = ns.state and ns.state.unlocked
     local r, g, b = Accent()

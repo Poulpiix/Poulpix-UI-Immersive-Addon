@@ -492,7 +492,8 @@ local function DockColors(b, over)
     b.bg:SetVertexColor(0.03, 0.03, 0.03, plain and 0 or 0.88)
     b.ring:SetVertexColor(ar, ag, ab, plain and 0 or (over and 0.9 or aa))
     for _, t in ipairs(b.lines) do t:SetVertexColor(ar, ag, ab, plain and 0 or (over and 0.9 or aa)) end
-    if over then b.icon:SetVertexColor(ar, ag, ab, 1) else b.icon:SetVertexColor(0.85, 0.85, 0.8, 1) end
+    if ns.GlyphColour then b.icon:SetVertexColor(ns.GlyphColour(over))
+    elseif over then b.icon:SetVertexColor(ar, ag, ab, 1) else b.icon:SetVertexColor(0.85, 0.85, 0.8, 1) end
     b.hl:SetVertexColor(ar, ag, ab, 0.12)
 end
 local function StyleDockButton(b, size, glyph)

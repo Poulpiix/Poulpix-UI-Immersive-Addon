@@ -217,28 +217,10 @@ end
 local junk
 local junkRows = {}
 local confirmAt = {}
-local function Excluded() return Root("junkExcluded") end
+-- the junk of the bags (lists and rules of poulpix_ui_junk.lua), cheapest first
 local function JunkList()
-    local out = {}
-    local c = C()
-    local num, info = Container().GetContainerNumSlots, Container().GetContainerItemInfo
-    if not (num and info) then return out end
-    local ex = Excluded()
-    for bag = 0, 4 do
-        for slot = 1, (P(num, bag) or 0) do
-            local i = P(info, bag, slot)
-            if type(i) == "table" and Num(i.itemID) and not i.isLocked and not ex[i.itemID] then
-                local q = i.quality
-                if Num(q) and (q == 0 or (q == 1 and c.junkWhite)) then
-                    local price = SellPrice(i.itemID) * (i.stackCount or 1)
-                    out[#out + 1] = { bag = bag, slot = slot, id = i.itemID, q = q, count = i.stackCount or 1,
-                        value = price, link = i.hyperlink, icon = i.iconFileID }
-                end
-            end
-        end
-    end
-    table.sort(out, function(a, b) return a.value < b.value end)
-    return out
+    if ns.Junk and ns.Junk.All then return ns.Junk.All() end
+    return {}
 end
 local function FreeSlots()
     local free = 0
@@ -293,9 +275,12 @@ local function JunkRow(i)
         local e = self.entry
         if type(e) ~= "table" then return end
         if button == "MiddleButton" then
-            Excluded()[e.id] = true
+            -- kept: on the "to keep" list of all characters (the junk lists window shows and edits it)
+            if ns.Junk and ns.Junk.Add then ns.Junk.Add("account", "keep", e.id) end
             ns.Print(string.format(T("%s will not be listed again."), e.link or ""))
             ns.Auto_UpdateJunk()
+        elseif IsShiftKeyDown() and ns.Junk_Open then
+            ns.Junk_Open()
         elseif IsControlKeyDown() then
             DeleteJunk(e)
             After(0.3, function() ns.Auto_UpdateJunk() end)
@@ -307,6 +292,7 @@ local function JunkRow(i)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         pcall(GameTooltip.SetBagItem, GameTooltip, e.bag, e.slot)
         GameTooltip:AddLine(T("Ctrl + click: delete. Middle click: never list it again."), 0.6, 0.8, 1, true)
+        GameTooltip:AddLine(T("Shift + click: open the junk lists."), 0.6, 0.8, 1, true)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -541,7 +527,41 @@ local function MakeCoords()
     end)
     coords:Hide()
 end
+-- Red error messages at the top of the screen ("Not ready yet", "Out of range"...): hidden when
+-- auto.hideErrors is on (default), except the few that matter (bags full, not enough money...).
+-- UIErrorsFrame stops listening to UI_ERROR_MESSAGE and the addon passes the kept ones to it.
+local KEEP_ERRORS = { "ERR_INV_FULL", "ERR_BAG_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_QUEST_LOG_FULL",
+    "ERR_LOOT_GONE", "ERR_TOO_MANY_CHAT_CHANNELS", "ERR_EQUIPMENT_MANAGER_BAGS_FULL" }
+local errorsHooked, errorsOff = nil, false
+local function ApplyErrors()
+    local f = rawget(_G, "UIErrorsFrame")
+    if type(f) ~= "table" or not f.UnregisterEvent then return end
+    local want = C().hideErrors ~= false
+    if want == errorsOff then return end
+    if not errorsHooked then
+        errorsHooked = CreateFrame("Frame")
+        errorsHooked:SetScript("OnEvent", function(_, _, a, b)
+            local msg = type(a) == "string" and a or b
+            if type(msg) ~= "string" or (type(issecretvalue) == "function" and issecretvalue(msg)) then return end
+            for _, k in ipairs(KEEP_ERRORS) do
+                if rawget(_G, k) == msg then
+                    pcall(f.AddMessage, f, msg, 1, 0.1, 0.1, 1)
+                    return
+                end
+            end
+        end)
+    end
+    if want then
+        pcall(f.UnregisterEvent, f, "UI_ERROR_MESSAGE")
+        pcall(errorsHooked.RegisterEvent, errorsHooked, "UI_ERROR_MESSAGE")
+    else
+        pcall(errorsHooked.UnregisterEvent, errorsHooked, "UI_ERROR_MESSAGE")
+        pcall(f.RegisterEvent, f, "UI_ERROR_MESSAGE")
+    end
+    errorsOff = want
+end
 function ns.Auto_Apply()
+    pcall(ApplyErrors)
     if not feed then return end
     pcall(LayoutFeed)
     pcall(ns.Auto_UpdateJunk)
@@ -552,6 +572,13 @@ end
 function ns.Auto_Init()
     if not ns.CreateBlock or feed then return end
     if not ns.db.auto then ns.db.auto = {} end
+    -- selling the junk at vendors is on by default since the junk lists: turned on once for the
+    -- profiles made before (the Tools page turns it off again)
+    if not ns.db.auto.sellJunkDefaulted then
+        ns.db.auto.sellJunkDefaulted = true
+        ns.db.auto.sellJunk = true
+    end
+    pcall(ApplyErrors)
     session.start = GetTime()
     lastMoney = P(GetMoney)
     feed = ns.CreateBlock("lootFeed", "Loot feed", false)
@@ -596,7 +623,10 @@ function ns.Auto_Init()
         elseif event == "MERCHANT_SHOW" then
             busyAt.merchant = true
             pcall(AutoRepair)
-            if c.sellJunk and ns.Bags_SellJunk then pcall(ns.Bags_SellJunk) end
+            if c.sellJunk then
+                if ns.Junk_Sell then After(0.3, function() pcall(ns.Junk_Sell) end)
+                elseif ns.Bags_SellJunk then pcall(ns.Bags_SellJunk) end
+            end
         elseif event == "MERCHANT_CLOSED" then After(1, function() busyAt.merchant = false end)
         elseif event == "MAIL_SHOW" then busyAt.mail = true
         elseif event == "MAIL_CLOSED" then After(1, function() busyAt.mail = false end)

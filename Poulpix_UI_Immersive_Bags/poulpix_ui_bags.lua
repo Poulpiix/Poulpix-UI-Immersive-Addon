@@ -17,8 +17,25 @@ local syncing = false
 local bankOpen = false
 local T = function(s) return ns.T and ns.T(s) or s end
 local function DB() return ns.db and ns.db.bags end
-local function On() local d = DB() return d and d.enabled end
-local function BankOn() local d = DB() return d and d.enabled and d.bank ~= false end
+-- The addon's bags and bank are always on (no option since 0.9.91), unless another bag addon is
+-- loaded: then the game's bags are left to it. Known once logged in (every addon is loaded then).
+local OTHER_BAGS = { "Bagnon", "AdiBags", "ArkInventory", "Baganator", "BetterBags", "Combuctor", "LiteBag", "Inventorian" }
+local otherBags
+local function OtherBags()
+    if otherBags ~= nil then return otherBags end
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
+    local found = false
+    if loaded then
+        for _, n in ipairs(OTHER_BAGS) do
+            local ok, on = pcall(loaded, n)
+            if ok and on then found = n break end
+        end
+    end
+    if IsLoggedIn and IsLoggedIn() then otherBags = found end
+    return found
+end
+local function On() return DB() ~= nil and not OtherBags() end
+local function BankOn() return On() end
 local function ThemeOn() return ns.SK and ns.SK.ThemeOn and ns.SK.ThemeOn("win") end
 local function Container() return C_Container or {} end
 local function NumSlots(bag)
@@ -78,6 +95,20 @@ local function ParkBank(on)
     pcall(bf.SetParent, bf, on and hidden or UIParent)
     bankParked = on
 end
+-- Forever client: the bank is exactly the character bank tabs bought (C_Bank), as in the game's bank
+-- window; the older bank containers (-1, 6 to 12...) also answer there, with empty slots that do not
+-- exist in game, and made the free slot count far too high.
+local function PurchasedTabIDs()
+    if type(C_Bank) ~= "table" or type(C_Bank.FetchPurchasedBankTabData) ~= "function" then return nil end
+    if not (type(Enum) == "table" and type(Enum.BankType) == "table" and Enum.BankType.Character) then return nil end
+    local ok, data = pcall(C_Bank.FetchPurchasedBankTabData, Enum.BankType.Character)
+    if not (ok and type(data) == "table" and #data > 0) then return nil end
+    local ids = {}
+    for _, t in ipairs(data) do
+        if type(t) == "table" and type(t.ID) == "number" then ids[#ids + 1] = t.ID end
+    end
+    return #ids > 0 and ids or nil
+end
 local function BankContainers()
     local list, seen = {}, {}
     local function Add(id, kind)
@@ -85,9 +116,14 @@ local function BankContainers()
         seen[id] = true
         if NumSlots(id) > 0 then list[#list + 1] = { id = id, kind = kind or "bag" } end
     end
-    Add(rawget(_G, "BANK_CONTAINER") or -1)
     local first = (rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS") or rawget(_G, "NUM_BAG_SLOTS") or 4) + 1
     if first <= REAGENT_ID and NumSlots(REAGENT_ID) > 0 then first = REAGENT_ID + 1 end
+    local tabs = PurchasedTabIDs()
+    if tabs then
+        for _, id in ipairs(tabs) do Add(id) end
+        return list, first
+    end
+    Add(rawget(_G, "BANK_CONTAINER") or -1)
     for i = 0, (rawget(_G, "NUM_BANKBAGSLOTS") or 7) - 1 do Add(first + i) end
     local BI = Enum and Enum.BagIndex
     if type(BI) == "table" then
@@ -149,7 +185,12 @@ local CAT_LABEL = { new = "New items", equipment = "Equipment", consumable = "Co
     other = "Other", junk = "Junk" }
 local function Classify(e)
     if e.new then return "new" end
-    if e.q == 0 and not e.noValue then return "junk" end
+    -- junk: what the addon would sell (lists and rules of poulpix_ui_junk.lua), else the grey items
+    if ns.Junk_IsJunk and e.bag and e.slot then
+        if ns.Junk_IsJunk(e.bag, e.slot) then return "junk" end
+    elseif e.q == 0 and not e.noValue then
+        return "junk"
+    end
     local classID, equipLoc = e.class, e.equipLoc
     if e.quest or classID == 12 then return "quest" end
     if (classID == 2 or classID == 4) and not NO_ILVL[equipLoc or ""] then return "equipment" end
@@ -271,6 +312,15 @@ local function MakeButton(holder)
         if C_NewItems and C_NewItems.RemoveNewItem then pcall(C_NewItems.RemoveNewItem, self:GetParent():GetID(), self:GetID()) end
         pcall(QuickHover, self)
     end)
+    -- the gear judge's upgrade arrow (poulpix_ui_gear.lua)
+    b.puiUp = b:CreateTexture(nil, "OVERLAY", nil, 7)
+    b.puiUp:SetSize(14, 14)
+    b.puiUp:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
+    if not pcall(b.puiUp.SetAtlas, b.puiUp, "loottoast-arrow-green") then
+        b.puiUp:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
+        b.puiUp:SetVertexColor(0.3, 1, 0.3)
+    end
+    b.puiUp:Hide()
     b.puiDim = b:CreateTexture(nil, "OVERLAY", nil, 6)
     b.puiDim:SetAllPoints(b)
     b.puiDim:SetColorTexture(0, 0, 0, 0.65)
@@ -375,9 +425,16 @@ local function Fill(V, b)
     end
     pcall(b.UpdateCooldown, b, tex)
     pcall(b.SetMatchesSearch, b, not (info and info.isFiltered))
-    local junk = db.junk and quality == 0 and not noValue and tex ~= nil
+    local junk
+    if ns.Junk_IsJunk then junk = db.junk and tex ~= nil and ns.Junk_IsJunk(bag, slot)
+    else junk = db.junk and quality == 0 and not noValue and tex ~= nil end
     local ji = rawget(b, "JunkIcon")
     if ji then ji:SetShown(junk and true or false) end
+    local upArrow = rawget(b, "puiUp")
+    if upArrow then
+        local up = link and V.kind == "bags" and ns.db.gear and ns.db.gear.arrows ~= false and ns.Gear_IsUpgrade and ns.Gear_IsUpgrade(link)
+        upArrow:SetShown(up and true or false)
+    end
     local lvl = db.itemLevel and ItemLevel(bag, slot, info)
     if lvl then
         b.puiIlvl:SetText(lvl)
@@ -472,6 +529,41 @@ local function BankSlotsBought()
     if not ok then return nil end
     return n or 0, full
 end
+-- Forever client bank: its bag slots are bank tabs bought with C_Bank (tab 1 is the bank itself,
+-- the bag slots are tabs 2 to max), no GetNumBankSlots / PurchaseSlot there.
+local MODERN_CLICKS = (C_AddOns ~= nil) or (C_Spell ~= nil)
+-- the game's own "buy a bag slot" button, inside its (hidden) bank frame
+local function GameBuyButton()
+    local bf = rawget(_G, "BankFrame")
+    local panel = type(bf) == "table" and rawget(bf, "BankPanel")
+    local b = type(panel) == "table" and rawget(panel, "PurchaseButton")
+    if type(b) ~= "table" then b = rawget(_G, "BankFramePurchaseButton") end
+    if type(b) == "table" and b.Click then return b end
+    return nil
+end
+local function TabBank()
+    return type(C_Bank) == "table" and C_Bank.FetchPurchasedBankTabData ~= nil and C_Bank.FetchMaxNumBankTabs ~= nil
+        and type(Enum) == "table" and type(Enum.BankType) == "table" and type(Enum.BagIndex) == "table"
+        and Enum.BagIndex.Characterbanktab ~= nil
+end
+local function TabState()
+    local bt = Enum.BankType.Character
+    local owned = {}
+    local ok, data = pcall(C_Bank.FetchPurchasedBankTabData, bt)
+    if ok and type(data) == "table" then
+        for i in pairs(data) do if type(i) == "number" then owned[i] = true end end
+    end
+    local okM, max = pcall(C_Bank.FetchMaxNumBankTabs, bt)
+    local okN, num = pcall(C_Bank.FetchNumPurchasedBankTabs, bt)
+    max = okM and type(max) == "number" and max or 0
+    num = okN and type(num) == "number" and num or 0
+    local cost
+    if C_Bank.FetchNextPurchasableBankTabData then
+        local okC, nextTab = pcall(C_Bank.FetchNextPurchasableBankTabData, bt)
+        cost = okC and type(nextTab) == "table" and nextTab.tabCost or nil
+    end
+    return owned, max, num, cost
+end
 local function BagSlotButton(V, i)
     local b = V.bagSlots[i]
     if b then return b end
@@ -488,7 +580,12 @@ local function BagSlotButton(V, i)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     local function Pick(self)
-        if self.locked or not self.inv then return end
+        if self.locked then return end
+        if self.tab then
+            if Container().PickupContainerItem then pcall(Container().PickupContainerItem, Enum.BagIndex.Characterbanktab, self.tab) end
+            return
+        end
+        if not self.inv then return end
         if CursorHasItem and CursorHasItem() then
             if PutItemInBag then pcall(PutItemInBag, self.inv) end
         elseif PickupBagFromSlot then
@@ -504,6 +601,9 @@ local function BagSlotButton(V, i)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         if self.locked then
             GameTooltip:SetText(T("Bank bag slot not bought"))
+        elseif self.tab and GameTooltip.SetBagItem and GameTooltip:SetBagItem(Enum.BagIndex.Characterbanktab, self.tab) then
+        elseif self.tab then
+            GameTooltip:SetText(T("Empty bag slot"))
         elseif self.inv and GameTooltip.SetInventoryItem and GameTooltip:SetInventoryItem("player", self.inv) then
         else
             GameTooltip:SetText(T("Empty bag slot"))
@@ -520,13 +620,30 @@ local function BagSlotButton(V, i)
 end
 local function LayoutBagSlots(V, y, size, gap)
     local show = V.showSlots and not V.viewChar
-    local ids = show and BagSlotIDs(V) or {}
-    local bought = V.kind == "bank" and BankSlotsBought() or nil
+    local tabs = V.kind == "bank" and TabBank()
+    local owned, maxTabs, numTabs, tabCost
+    if tabs then owned, maxTabs, numTabs, tabCost = TabState() end
+    local ids = {}
+    if show and tabs then
+        for n = 2, maxTabs do ids[#ids + 1] = n end
+    elseif show then
+        ids = BagSlotIDs(V)
+    end
+    local bought = (V.kind == "bank" and not tabs) and BankSlotsBought() or nil
     for i, bag in ipairs(ids) do
         local b = BagSlotButton(V, i)
-        b.inv = InvSlotOf(bag)
-        b.locked = bought ~= nil and i > bought
-        local tex = (not b.locked and b.inv and GetInventoryItemTexture) and GetInventoryItemTexture("player", b.inv) or nil
+        local tex
+        if tabs then
+            b.tab, b.inv = bag, nil
+            b.locked = not owned[bag]
+            local info = not b.locked and ItemInfo(Enum.BagIndex.Characterbanktab, bag) or nil
+            tex = info and info.iconFileID or nil
+        else
+            b.tab = nil
+            b.inv = InvSlotOf(bag)
+            b.locked = bought ~= nil and i > bought
+            tex = (not b.locked and b.inv and GetInventoryItemTexture) and GetInventoryItemTexture("player", b.inv) or nil
+        end
         b.icon:SetTexture(tex or 136511)
         b.icon:SetAlpha(tex and 1 or 0.35)
         b.lock:SetShown(b.locked and true or false)
@@ -539,12 +656,27 @@ local function LayoutBagSlots(V, y, size, gap)
     for i = #ids + 1, #V.bagSlots do V.bagSlots[i]:Hide() end
     local h = #ids > 0 and (size + gap) or 0
     if V.kind == "bank" and V.F.buy then
-        local full = select(2, BankSlotsBought())
-        local canBuy = show and bought ~= nil and not full and rawget(_G, "GetBankSlotCost") ~= nil
+        local canBuy, cost
+        if tabs then
+            canBuy = not V.viewChar and maxTabs > 0 and numTabs < maxTabs
+            cost = tabCost
+        else
+            local full = select(2, BankSlotsBought())
+            canBuy = show and bought ~= nil and not full and rawget(_G, "GetBankSlotCost") ~= nil
+            if canBuy then
+                local ok, c = pcall(GetBankSlotCost, bought)
+                cost = ok and c or nil
+            end
+        end
+        V.F.buy.tabs = tabs
+        if not InCombatLockdown() then
+            local game = GameBuyButton()
+            V.F.buy:SetAttribute("type", game and "click" or nil)
+            V.F.buy:SetAttribute("clickbutton", game)
+        end
         V.F.buy:SetShown(canBuy and true or false)
         if canBuy then
-            local ok, cost = pcall(GetBankSlotCost, bought)
-            V.F.buy:SetText(T("Buy a bag slot") .. "  " .. Coins(ok and cost or 0))
+            V.F.buy:SetText(T("Buy a bag slot") .. "  " .. Coins(cost or 0))
             V.F.buy:ClearAllPoints()
             V.F.buy:SetPoint("TOPLEFT", V.F, "TOPLEFT", PAD, -(y + h + 2))
             h = h + 26
@@ -774,6 +906,8 @@ local function Merchant()
     return type(m) == "table" and m:IsShown()
 end
 local function SellJunk()
+    -- the addon's junk (lists and rules), sold one at a time
+    if ns.Junk_Sell then ns.Junk_Sell() return end
     if C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
         if pcall(C_MerchantFrame.SellAllJunkItems) then return end
     end
@@ -791,6 +925,12 @@ local function SellJunk()
     end
 end
 function ns.Bags_SellJunk() SellJunk() end
+-- the junk lists or rules changed: coins and the junk group again
+function ns.Bags_Refresh()
+    for _, V in pairs(views) do
+        if V.F and V.F:IsShown() and V.AllDirty and V.Flush then pcall(V.AllDirty); pcall(V.Flush) end
+    end
+end
 local function IconButton(V, tex, tip, onClick)
     local b = CreateFrame("Button", nil, V.F)
     b:SetSize(22, 22)
@@ -871,8 +1011,9 @@ local function Buttons(V)
         local chars = ns.BagsData and #ns.BagsData.Characters() or 0
         F.chars:SetShown(chars > 1)
         F.slotsBtn:SetShown(not V.viewChar)
+        F.lists:SetShown(not V.viewChar)
         F.quick:SetShown((db.quick and not V.viewChar and Bags.QuickAvailable()) and true or false)
-        list = { F.sort, F.sellJunk, F.quick, F.slotsBtn, F.chars }
+        list = { F.sort, F.sellJunk, F.lists, F.quick, F.slotsBtn, F.chars }
     end
     local right = PAD
     for _, b in ipairs(list) do
@@ -952,11 +1093,26 @@ local function Build(V)
         F.sort = IconButton(V, "Interface\\Icons\\INV_Pet_Broom", "Sort bank", function()
             if Container().SortBankBags then pcall(Container().SortBankBags) end
         end)
-        F.buy = CreateFrame("Button", nil, F, "UIPanelButtonTemplate")
+        -- Buying is a protected action: called from our code, the game's confirmation is blocked
+        -- ("blocked because of an action only the Blizzard UI can use"). The button is a secure
+        -- button that clicks the game's own purchase button (see LayoutBagSlots); the Lua path below
+        -- is only a fallback when that button cannot be found.
+        F.buy = CreateFrame("Button", nil, F, "UIPanelButtonTemplate, SecureActionButtonTemplate")
         F.buy:SetSize(220, 22)
         F.buy:Hide()
-        F.buy:SetScript("OnClick", function()
+        if MODERN_CLICKS then F.buy:RegisterForClicks("AnyUp", "AnyDown") else F.buy:RegisterForClicks("AnyUp") end
+        F.buy:HookScript("PostClick", function(self, _, down)
+            if down or self:GetAttribute("type") == "click" then return end
             local dlg = rawget(_G, "StaticPopupDialogs")
+            if self.tabs then
+                local bt = Enum.BankType.Character
+                if StaticPopup_Show and type(dlg) == "table" and dlg.CONFIRM_BUY_BANK_TAB then
+                    pcall(StaticPopup_Show, "CONFIRM_BUY_BANK_TAB", nil, nil, { bankType = bt })
+                elseif C_Bank.PurchaseBankTab then
+                    pcall(C_Bank.PurchaseBankTab, bt)
+                end
+                return
+            end
             if StaticPopup_Show and type(dlg) == "table" and dlg.CONFIRM_BUY_BANK_SLOT then
                 pcall(StaticPopup_Show, "CONFIRM_BUY_BANK_SLOT")
             elseif PurchaseSlot then
@@ -970,6 +1126,9 @@ local function Build(V)
         F.sellJunk = IconButton(V, "Interface\\Icons\\INV_Misc_Coin_02", "Sell junk", SellJunk)
         F.chars = IconButton(V, "Interface\\Icons\\INV_Misc_GroupNeedMore", "Your other characters' bags", function(self)
             Bags.CharacterMenu(self)
+        end)
+            F.lists = IconButton(V, "Interface\\Icons\\INV_Misc_Note_01", "Open the junk lists", function()
+            if ns.Junk_Toggle then ns.Junk_Toggle() end
         end)
         F.quick = IconButton(V, "Interface\\Icons\\Spell_Holy_RemoveCurse", "Quick actions (Disenchant, Pick Lock)", function()
             V.quick = not V.quick
@@ -1014,7 +1173,7 @@ local function Build(V)
             H.reshow = false
             F.puiDressed = true
             if ns.SK.DressEdit then pcall(ns.SK.DressEdit, F.search) end
-            for _, b in ipairs({ F.sort, F.sellJunk, F.chars, F.quick, F.slotsBtn, F.buy }) do
+            for _, b in ipairs({ F.sort, F.sellJunk, F.lists, F.chars, F.quick, F.slotsBtn, F.buy }) do
                 if b and ns.SK.DressButton then pcall(ns.SK.DressButton, b, false) end
             end
             F.bgFallback:Hide()
@@ -1208,7 +1367,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
                 if b and V.F and V.F:IsShown() then pcall(Fill, V, b) end
             end
         end
-    elseif event == "BAG_CONTAINER_UPDATE" or event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "BANK_BAG_SLOT_FLAGS_UPDATED" then
+    elseif event == "BAG_CONTAINER_UPDATE" or event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "BANK_BAG_SLOT_FLAGS_UPDATED"
+        or event == "BANK_TABS_CHANGED" then
         for _, V in pairs(views) do
             if V.F and V.F:IsShown() then Precreate(V); Layout(V); V.Flush() end
         end
@@ -1228,7 +1388,8 @@ end)
 local EVENTS = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "INVENTORY_SEARCH_UPDATE", "BAG_UPDATE_COOLDOWN", "ITEM_LOCK_CHANGED",
     "BAG_CONTAINER_UPDATE", "PLAYER_MONEY", "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_REGEN_ENABLED", "QUEST_ACCEPTED",
     "UNIT_QUEST_LOG_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED",
-    "BANK_BAG_SLOT_FLAGS_UPDATED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }
+    "BANK_BAG_SLOT_FLAGS_UPDATED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "BANK_TABS_CHANGED" }
 function ns.Bags_Apply()
     if not ns.db then return end
     if On() then

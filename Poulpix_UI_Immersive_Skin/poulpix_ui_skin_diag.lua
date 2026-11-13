@@ -19,13 +19,44 @@ local function S(v)
     local ok3, plain = pcall(string.format, "%s", str)
     return ok3 and plain or "?"
 end
+-- Window dumps are kept for a few days and a few at a time: left alone they made up 3.6 MB of the
+-- 3.7 MB saved file, read at every login and written at every logout and reload.
+local DUMP_KEEP, DUMP_DAYS, DUMP_LINES = 6, 3, 4000
+local function PruneDumps(keep)
+    local root = ns.root
+    if not (root and type(root.diag) == "table") then return end
+    root.diagAt = type(root.diagAt) == "table" and root.diagAt or {}
+    local at, now = root.diagAt, time()
+    local list = {}
+    for k, v in pairs(root.diag) do
+        local frameDump = at[k] or (type(k) == "string" and k:find("^Mouse_"))
+            or (type(v) == "table" and #v > 300)
+        if frameDump and k ~= keep then
+            local t = at[k] or 0
+            if t > 0 and now - t > DUMP_DAYS * 86400 then
+                root.diag[k], at[k] = nil, nil
+            else
+                list[#list + 1] = { k = k, t = t }
+            end
+        end
+    end
+    for k in pairs(at) do
+        if root.diag[k] == nil then at[k] = nil end
+    end
+    table.sort(list, function(a, b) return a.t > b.t end)
+    for i = (keep and DUMP_KEEP or DUMP_KEEP + 1), #list do
+        -- a batch (/ih dump) writes many at once: those of the last minute all stay
+        if now - list[i].t > 60 then root.diag[list[i].k], at[list[i].k] = nil, nil end
+    end
+end
+ns.Skin_PruneDumps = PruneDumps
 local function DumpFrame(f, label)
     if not (ns.root and H.SafeFrame(f)) then return end
     ns.root.diag = ns.root.diag or {}
     local lines, count = {}, 0
     local function Line(depth, s2)
         count = count + 1
-        if count <= 7000 then lines[#lines + 1] = string.rep(" ", depth) .. S(s2) end
+        if count <= DUMP_LINES then lines[#lines + 1] = string.rep(" ", depth) .. S(s2) end
     end
     local function N2(v) return type(v) == "number" and S(math.floor(v * 100 + 0.5) / 100) or "-" end
     local function Col(r, g, b, a) return N2(r) .. "," .. N2(g) .. "," .. N2(b) .. "," .. N2(a) end
@@ -54,8 +85,11 @@ local function DumpFrame(f, label)
             end
         end
         local rows, extra, shapes = 0, 0, {}
-        for _, c in ipairs(Pack(o, "GetChildren")) do
-            if ParentKey(o) == "ScrollTarget" then
+        local kids = Pack(o, "GetChildren")
+        -- a map canvas carries hundreds of pins of a few shapes (other addons' icons): a few of each
+        local manyKids = #kids > 40
+        for _, c in ipairs(kids) do
+            if ParentKey(o) == "ScrollTarget" or manyKids then
                 rows = rows + 1
                 local w, h = Size(c)
                 local sig = TypeOf(c) .. math.floor((w or 0) / 8) .. "x" .. math.floor((h or 0) / 4)
@@ -69,7 +103,11 @@ local function DumpFrame(f, label)
     end
     local ok, err = pcall(Walk, f, 0)
     if not ok then lines[#lines + 1] = "ERROR " .. S(err) end
+    if count > DUMP_LINES then lines[#lines + 1] = "... " .. S(count - DUMP_LINES) .. " more lines left out" end
     ns.root.diag[label] = lines
+    ns.root.diagAt = type(ns.root.diagAt) == "table" and ns.root.diagAt or {}
+    ns.root.diagAt[label] = time()
+    pcall(PruneDumps, label)
     return true
 end
 ns.Skin_DumpFrame = DumpFrame
@@ -366,6 +404,7 @@ local RECOLOR_HOOKS = { "QuestInfo_Display", "QuestLog_Update", "QuestLog_Update
     "TradeSkillFrame_Update", "CraftFrame_Update", "OpenMail_Update", "FriendsFrame_Update", "ReputationFrame_Update",
     "SkillFrame_Update", "TalentFrame_Update" }
 function ns.Skin_Init()
+    pcall(PruneDumps)
     pcall(HookCursorTooltips)
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("ADDON_LOADED")
@@ -424,9 +463,16 @@ function ns.Skin_Init()
             end
         end
         if type(_G.PaperDollFrame_SetSidebar) == "function" then
+            local statsQueued = false
+            local function StatsLater()
+                statsQueued = false
+                if ns.Skin_UpdateStats then pcall(ns.Skin_UpdateStats) end
+            end
             pcall(ns.HSF, "PaperDollFrame_SetSidebar", function()
                 if ns.Skin_CharTabsRefresh then pcall(ns.Skin_CharTabsRefresh) end
-                if ns.Skin_UpdateStats then pcall(ns.Skin_UpdateStats) end
+                if statsQueued then return end
+                statsQueued = true
+                if C_Timer and C_Timer.After then C_Timer.After(0, StatsLater) else StatsLater() end
             end)
         end
         for _, fn in ipairs(RECOLOR_HOOKS) do
@@ -435,10 +481,7 @@ function ns.Skin_Init()
     end
     pcall(ns.Skin_Apply, true)
     local tick, acc = CreateFrame("Frame"), 0
-    tick:SetScript("OnUpdate", (ns.PerfWrap or function(_, f) return f end)("timer: open windows check", function(_, dt)
-        acc = acc + dt
-        if acc < 2 then return end
-        acc = 0
+    ns.Tick.Every("timer: open windows check", 2, function(_, dt)
         if not ns.db or not ThemeOn("win") or InCombatLockdown() then return end
         local open = {}
         for f in pairs(dressed) do
@@ -455,5 +498,5 @@ function ns.Skin_Init()
                 elseif f == _G.CommunitiesGuildTextEditFrame or f == _G.CommunitiesGuildLogFrame then pcall(H.CommNest, f, 1) end
             end
         end
-    end))
+    end)
 end

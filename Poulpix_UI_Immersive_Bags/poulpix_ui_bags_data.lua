@@ -41,9 +41,28 @@ local function Info(bag, slot)
     local ok, i = pcall(f, bag, slot)
     return ok and type(i) == "table" and i or nil
 end
+-- Forever client: the bank is exactly the character bank tabs bought (C_Bank), as in the game's bank
+-- window; the older bank containers (-1, 6 to 12...) also answer there, with empty slots that do not
+-- exist in game, and made the free slot count far too high.
+local function PurchasedTabIDs()
+    if type(C_Bank) ~= "table" or type(C_Bank.FetchPurchasedBankTabData) ~= "function" then return nil end
+    if not (type(Enum) == "table" and type(Enum.BankType) == "table" and Enum.BankType.Character) then return nil end
+    local ok, data = pcall(C_Bank.FetchPurchasedBankTabData, Enum.BankType.Character)
+    if not (ok and type(data) == "table" and #data > 0) then return nil end
+    local ids = {}
+    for _, t in ipairs(data) do
+        if type(t) == "table" and type(t.ID) == "number" then ids[#ids + 1] = t.ID end
+    end
+    return #ids > 0 and ids or nil
+end
 local function BankIDs()
     local ids, seen = {}, {}
     local function Add(id) if type(id) == "number" and not seen[id] then seen[id] = true; ids[#ids + 1] = id end end
+    local tabs = PurchasedTabIDs()
+    if tabs then
+        for _, id in ipairs(tabs) do Add(id) end
+        return ids
+    end
     Add(rawget(_G, "BANK_CONTAINER") or -1)
     local first = (rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS") or rawget(_G, "NUM_BAG_SLOTS") or 4) + 1
     for i = 0, (rawget(_G, "NUM_BANKBAGSLOTS") or 7) - 1 do Add(first + i) end

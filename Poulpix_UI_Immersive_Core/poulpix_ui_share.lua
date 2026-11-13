@@ -317,10 +317,7 @@ frame:SetScript("OnEvent", function(_, event)
         pcall(Evaluate); pcall(KeepHome)
     end
 end)
-frame:SetScript("OnUpdate", function(_, dt)
-    acc = acc + dt
-    if acc < 1 then return end
-    acc = 0
+ns.Tick.Every("share:frame", 1, function(_, dt)
     local a = Auto()
     if a and a.enabled and a.rules.mounted and a.rules.mounted ~= "" and not InCombatLockdown() then pcall(Evaluate) end
 end)

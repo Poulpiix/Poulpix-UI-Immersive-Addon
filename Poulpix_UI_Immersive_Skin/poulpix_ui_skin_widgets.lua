@@ -272,7 +272,7 @@ local function DressSlot(b, row)
             for _, r2 in ipairs(Pack(b, "GetRegions")) do
                 if TypeOf(r2) == "FontString" then
                     local cr, cg, cb = Call(r2, "GetTextColor")
-                    if type(cg) == "number" and cg > 0.8 and (cr or 1) < 0.4 and (cb or 1) < 0.4 then d.greenRow = true end
+                    if H.PlainColor and H.PlainColor(cr, cg, cb) and cg > 0.8 and cr < 0.4 and cb < 0.4 then d.greenRow = true end
                     Call(r2, "SetWordWrap", false)
                     Call(r2, "SetTextColor", MenuText())
                     if not d.textHooked and ns.HSF then

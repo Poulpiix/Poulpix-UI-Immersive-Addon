@@ -2,7 +2,7 @@
 ## Title: Poulpix UI Immersive
 ## Notes: Minimal, peripheral HUD with fading, masks and vignette, situation camera and waypoints.
 ## Author: Poulpix
-## Version: 0.9.90
+## Version: 0.9.91
 ## SavedVariables: PoulpixUIImmersiveDB, ImmersiveHUDDB
 ## OptionalDeps:
 ## X-License: All rights reserved
@@ -35,6 +35,7 @@ Poulpix_UI_Immersive_World\poulpix_ui_camera.lua
 Poulpix_UI_Immersive_World\poulpix_ui_waypoint.lua
 Poulpix_UI_Immersive_World\poulpix_ui_travel.lua
 Poulpix_UI_Immersive_World\poulpix_ui_taxizones.lua
+Poulpix_UI_Immersive_World\poulpix_ui_mirror.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_simulation.lua
 Poulpix_UI_Immersive_Effects\poulpix_ui_fxdata.lua
 Poulpix_UI_Immersive_Effects\poulpix_ui_conditions.lua
@@ -59,6 +60,9 @@ Poulpix_UI_Immersive_HUD\poulpix_ui_cooldowns.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_extras.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_classtools.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_tools.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_gear_data.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_gear.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_junk.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_auto.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_groupplus.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_plateplus.lua

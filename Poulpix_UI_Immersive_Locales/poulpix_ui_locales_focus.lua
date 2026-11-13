@@ -253,3 +253,32 @@ F("Damage meter place note",
     "Элемент «Счётчик урона» сначала занимает место, где игра показывает счётчик: ничего не сдвинется, пока ты его не переместишь (Разблокировать). Счётчик берёт масштаб элемента.",
     "「ダメージメーター」要素は、まずゲームがメーターを表示している場所を取ります。移動するまで何も動きません（ロック解除）。メーターは要素の拡大率を使います。",
     "يأخذ عنصر «عداد الضرر» أولاً المكان الذي تعرض فيه اللعبة العداد: لا يتحرك شيء حتى تحركه (فتح القفل). يأخذ العداد حجم العنصر.")
+F("The group and raid frames fade with the HUD", "Les cadres de groupe et de raid disparaissent avec le HUD",
+    "Gruppen- und Schlachtzugsfenster blenden mit dem HUD aus", "Los marcos de grupo y banda se ocultan con el HUD",
+    "小队和团队框体随HUD淡出", "파티 및 공격대 창이 HUD와 함께 사라짐", "Рамки группы и рейда исчезают вместе с HUD",
+    "パーティとレイドのフレームはHUDと一緒に消える", "تختفي إطارات المجموعة والغارة مع الواجهة")
+F("A hidden element comes back when the mouse passes over it", "Un élément caché revient quand la souris passe dessus",
+    "Ein ausgeblendetes Element erscheint wieder, wenn die Maus darüberfährt",
+    "Un elemento oculto vuelve cuando el ratón pasa por encima", "鼠标经过时，隐藏的元素会重新显示",
+    "마우스를 올리면 숨겨진 요소가 다시 나타남", "Скрытый элемент появляется снова, когда над ним проходит мышь",
+    "マウスを乗せると隠れた要素が再び表示される", "يعود العنصر المخفي عند مرور الفأرة فوقه")
+A("enUS", { ["Hover reveal note"] = "Move the mouse onto a hidden element to bring it back: the HUD, the chat, the group and raid frames or the damage meter. It stays on screen while the mouse is on it and fades again a moment after the mouse leaves. A cursor left resting where an element sits does not keep it on screen, and turning the camera with the mouse does nothing." })
+F("Hover reveal note",
+    "Passe la souris sur un élément caché pour le faire revenir : le HUD, le chat, les cadres de groupe et de raid ou le compteur de dégâts. Il reste affiché tant que la souris est dessus et disparaît de nouveau peu après qu'elle s'en va. Un curseur resté immobile là où se trouve un élément ne le garde pas à l'écran, et tourner la caméra à la souris ne fait rien.",
+    "Fahre mit der Maus über ein ausgeblendetes Element, um es zurückzuholen: das HUD, den Chat, die Gruppen- und Schlachtzugsfenster oder den Schadensmesser. Es bleibt sichtbar, solange die Maus darauf ist, und blendet kurz nach dem Verlassen wieder aus. Ein Mauszeiger, der einfach dort liegen bleibt, hält es nicht auf dem Bildschirm, und das Drehen der Kamera mit der Maus bewirkt nichts.",
+    "Pasa el ratón sobre un elemento oculto para que vuelva: el HUD, el chat, los marcos de grupo y banda o el medidor de daño. Se queda en pantalla mientras el ratón está encima y vuelve a ocultarse poco después de que salga. Un cursor que se queda quieto donde está un elemento no lo mantiene en pantalla, y girar la cámara con el ratón no hace nada.",
+    "将鼠标移到隐藏的元素上即可让它重新显示：HUD、聊天、小队和团队框体或伤害统计。鼠标停在上面时它会一直显示，鼠标离开片刻后再次淡出。光标只是停留在元素所在位置不会让它保持显示，用鼠标转动镜头也不会触发。",
+    "숨겨진 요소 위로 마우스를 옮기면 다시 나타납니다: HUD, 채팅, 파티 및 공격대 창 또는 피해량 측정기. 마우스가 위에 있는 동안 표시되고, 마우스가 벗어나면 잠시 후 다시 사라집니다. 요소가 있는 자리에 커서가 그냥 머물러 있으면 유지되지 않으며, 마우스로 카메라를 돌리는 것은 아무 효과가 없습니다.",
+    "Наведи мышь на скрытый элемент, чтобы вернуть его: HUD, чат, рамки группы и рейда или счётчик урона. Он остаётся на экране, пока мышь на нём, и снова исчезает вскоре после того, как она уйдёт. Курсор, просто оставшийся на месте элемента, не удерживает его на экране, а поворот камеры мышью ничего не делает.",
+    "隠れた要素にマウスを移すと再び表示されます：HUD、チャット、パーティとレイドのフレーム、ダメージメーター。マウスが乗っている間は表示され、離れると少しして再び消えます。要素のある場所にカーソルを置いたままにしても表示は保たれず、マウスでカメラを回しても何も起きません。",
+    "حرّك الفأرة فوق عنصر مخفي لإعادته: الواجهة أو الدردشة أو إطارات المجموعة والغارة أو عداد الضرر. يبقى ظاهراً ما دامت الفأرة فوقه ويختفي من جديد بعد قليل من مغادرتها. المؤشر الذي يبقى ساكناً في مكان العنصر لا يبقيه على الشاشة، وتدوير الكاميرا بالفأرة لا يفعل شيئاً.")
+A("enUS", { ["Minimap bag note"] = "The bag's button sits in the minimap's top left corner and the mail icon in its bottom right corner. To move one of them, unlock the HUD and drag its frame (\"Addon buttons\" or \"Mail icon\") like any other element; the buttons below put them back on the minimap." })
+F("Minimap bag note",
+    "Le bouton du conteneur se trouve dans le coin en haut à gauche de la minicarte, et l'icône du courrier dans le coin en bas à droite. Pour déplacer l'un des deux, déverrouille le HUD et fais glisser son cadre (« Icônes d'addons » ou « Icône du courrier ») comme n'importe quel autre élément ; les boutons ci-dessous les remettent sur la minicarte.",
+    "Der Knopf des Behälters sitzt in der oberen linken Ecke der Minikarte, das Post-Symbol in der unteren rechten Ecke. Zum Verschieben entsperre das HUD und ziehe den jeweiligen Rahmen („Addon-Symbole“ oder „Post-Symbol“) wie jedes andere Element; die Knöpfe unten setzen sie zurück auf die Minikarte.",
+    "El botón del contenedor está en la esquina superior izquierda del minimapa y el icono del correo en la esquina inferior derecha. Para mover uno de ellos, desbloquea el HUD y arrastra su marco («Iconos de addons» o «Icono del correo») como cualquier otro elemento; los botones de abajo los devuelven al minimapa.",
+    "容器按钮位于小地图左上角，邮件图标位于右下角。要移动其中之一，请解锁 HUD，然后像其他元素一样拖动它的框（“插件按钮”或“邮件图标”）；下方的按钮可将它们放回小地图。",
+    "보관함 버튼은 미니맵 왼쪽 위 모서리에, 우편 아이콘은 오른쪽 아래 모서리에 있습니다. 옮기려면 HUD 잠금을 해제하고 다른 요소처럼 해당 틀(\"애드온 버튼\" 또는 \"우편 아이콘\")을 끄세요. 아래 버튼으로 미니맵에 되돌립니다.",
+    "Кнопка контейнера находится в левом верхнем углу миникарты, а значок почты в правом нижнем. Чтобы переместить один из них, разблокируй HUD и перетащи его рамку («Кнопки аддонов» или «Значок почты»), как любой другой элемент; кнопки ниже возвращают их на миникарту.",
+    "入れ物のボタンはミニマップの左上の角に、メールのアイコンは右下の角にあります。動かすには HUD のロックを解除し、ほかの要素と同じように枠（「アドオンのボタン」または「メールのアイコン」）をドラッグします。下のボタンでミニマップに戻ります。",
+    "زر الحاوية في الزاوية العلوية اليسرى من الخريطة المصغرة، وأيقونة البريد في الزاوية السفلية اليمنى. لتحريك أحدهما، ألغِ قفل الواجهة واسحب إطاره («أزرار الإضافات» أو «أيقونة البريد») مثل أي عنصر آخر؛ الأزرار أدناه تعيدهما إلى الخريطة المصغرة.")

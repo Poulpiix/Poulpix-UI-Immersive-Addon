@@ -6,7 +6,9 @@ local Has, Region, Num, Fade, decor, ours, Decor, Tex = SK.Has, SK.Region, SK.Nu
 local H, Lines, SetLines, ShowDecor = SK.H, SK.Lines, SK.SetLines, SK.ShowDecor
 local TOOLTIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
     "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "FriendsTooltip", "WorldMapTooltip", "GameNoHeaderTooltip",
-    "SmallTextTooltip", "NamePlateTooltip", "QuestScrollFrameStoryTooltip", "SettingsTooltip" }
+    "SmallTextTooltip", "NamePlateTooltip", "QuestScrollFrameStoryTooltip", "SettingsTooltip",
+    -- the tooltip of the addon buttons made with LibDBIcon (Questie and most addons of the minimap bag)
+    "LibDBIconTooltip" }
 local tipHooked = {}
 function H.TooltipPlate(t, d)
     if not d.plate then return end
@@ -272,6 +274,81 @@ local function TooltipBar(on)
     end
 end
 SK.TOOLTIPS = TOOLTIPS
+-- The tooltip of the game's aura buttons (your buffs during a fight) is a forbidden frame hidden from
+-- addons (AuraButtonTooltip): it can only be styled through Blizzard's AuraContainerInbound API.
+local auraTipStyled
+local function AuraTooltipStyle()
+    local api = rawget(_G, "AuraContainerInbound")
+    if type(api) ~= "table" or type(api.SetTooltipBackdrop) ~= "function" then return end
+    local on = ThemeOn("tip")
+    if not on then
+        if auraTipStyled and type(api.ResetTooltipStyle) == "function" then pcall(api.ResetTooltipStyle) end
+        auraTipStyled = false
+        return
+    end
+    local ar, ag, ab = Accent()
+    if type(CreateColor) ~= "function" then return end
+    local ok = pcall(api.SetTooltipBackdrop, {
+        backdropInfo = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } },
+        centerColor = CreateColor(0.03, 0.03, 0.03, 0.92),
+        borderColor = CreateColor(ar or 0.95, ag or 0.85, ab or 0.55, 0.55),
+    })
+    auraTipStyled = ok
+end
+SK.AuraTooltipStyle = AuraTooltipStyle
+-- Buffs and debuffs of a group member or a pet (PartyMemberBuffTooltip, shown when the mouse is on the
+-- game's party frames). Dressed like the other tooltips it no longer showed at all, so it keeps the
+-- game's frame and only takes the theme's colours: dark centre, border in the accent colour.
+local function PartyBuffTipColours(t)
+    local box = type(t) == "table" and rawget(t, "NineSlice")
+    if type(box) ~= "table" then return end
+    local on = ThemeOn("tip")
+    local cr, cg, cb, ca = 0.03, 0.03, 0.03, 0.92
+    local br, bg, bb, ba = 1, 1, 1, 1
+    if on then
+        local ar, ag, ab = Accent()
+        br, bg, bb, ba = ar or 0.95, ag or 0.85, ab or 0.55, 0.8
+    else
+        local back, edge = rawget(_G, "TOOLTIP_DEFAULT_BACKGROUND_COLOR"), rawget(_G, "TOOLTIP_DEFAULT_COLOR")
+        if type(back) == "table" and back.GetRGB then cr, cg, cb = back:GetRGB() else cr, cg, cb = 0.09, 0.09, 0.19 end
+        ca = 1
+        if type(edge) == "table" and edge.GetRGB then br, bg, bb = edge:GetRGB() end
+    end
+    if type(box.SetCenterColor) == "function" and type(box.SetBorderColor) == "function" then
+        pcall(box.SetCenterColor, box, cr, cg, cb, ca)
+        pcall(box.SetBorderColor, box, br, bg, bb, ba)
+        return
+    end
+    local centre = rawget(box, "Center")
+    for _, r in ipairs(Pack(box, "GetRegions")) do
+        if TypeOf(r) == "Texture" then
+            if r == centre then Call(r, "SetVertexColor", cr, cg, cb, ca)
+            else Call(r, "SetVertexColor", br, bg, bb, ba) end
+        end
+    end
+end
+SK.PartyBuffTipColours = PartyBuffTipColours
+do
+    local w = CreateFrame("Frame")
+    w:RegisterEvent("PLAYER_LOGIN")
+    w:SetScript("OnEvent", function(self)
+        self:UnregisterAllEvents()
+        local t = rawget(_G, "PartyMemberBuffTooltip")
+        if type(t) ~= "table" or not t.HookScript then return end
+        t:HookScript("OnShow", function(tip) pcall(PartyBuffTipColours, tip) end)
+    end)
+end
+do
+    local w = CreateFrame("Frame")
+    w:RegisterEvent("ADDON_LOADED")
+    w:RegisterEvent("PLAYER_ENTERING_WORLD")
+    w:SetScript("OnEvent", function(self)
+        if type(rawget(_G, "AuraContainerInbound")) == "table" and ns.db then
+            pcall(AuraTooltipStyle)
+            self:UnregisterAllEvents()
+        end
+    end)
+end
 SK.HookCursorTooltips = HookCursorTooltips
 SK.SkinTooltip = SkinTooltip
 SK.TooltipFonts = TooltipFonts
