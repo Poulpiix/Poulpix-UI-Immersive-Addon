@@ -344,6 +344,14 @@ end
 function ns.Hover_Hud()
     return hover.on.hud == true
 end
+-- true while the mouse shows the chat again (the cinematic camera then leaves the chat to the fade)
+function ns.Hover_Chat()
+    return hover.on.chat == true
+end
+-- the chat's alpha as faded here (1 shown, 0 hidden)
+function ns.Chat_FollowAlpha()
+    return follow.cur.chat or 1
+end
 -- Moves an element's alpha towards the HUD's (or to full while the mouse is on it), at the fade speeds.
 local function Step(id, target, dt)
     if hover.on[id] then target = 1 end

@@ -583,6 +583,7 @@ local HELP = {
     "/ih mem [seconds] : measure what our scripts allocate (10 s), then open the report",
     "/ih probe : what this client exposes (also in the report)",
     "/ih windows : every window of the game, dressed or not (to copy)",
+    "/ih level [N] : the level up window of level N (2 to 60), or of the last level without N",
     "/ih stats : where each line of the character sheet's stats takes its tooltip from",
     "/ih gear : gear judge: profile, weights, stats read from the item under the mouse and the worn items",
     "/ih roll : sample loot roll frame on / off (also with /ih sim)",

@@ -186,12 +186,21 @@ local function Distance(unit)
     return lo, hi
 end
 function ns.PlatePlus_Distance(unit) return Distance(unit) end
+-- the game measures in yards; shown in the unit chosen on the Waypoints page (metres by default)
+local function Metric()
+    local w = ns.db and ns.db.waypoint
+    return not (w and w.units == "yd")
+end
+local function Unit(v)
+    if Metric() then return math.floor(v * 0.9144 + 0.5) end
+    return math.floor(v + 0.5)
+end
 local function DistanceText(lo, hi, exact)
-    local yd = T("yd")
-    if exact then return math.floor(exact + 0.5) .. " " .. yd end
-    if hi and lo then return lo .. "-" .. hi .. " " .. yd end
-    if hi then return "< " .. hi .. " " .. yd end
-    if lo then return "> " .. lo .. " " .. yd end
+    local u = Metric() and "m" or "yd"
+    if exact then return Unit(exact) .. " " .. u end
+    if hi and lo then return Unit(lo) .. "-" .. Unit(hi) .. " " .. u end
+    if hi then return "< " .. Unit(hi) .. " " .. u end
+    if lo then return "> " .. Unit(lo) .. " " .. u end
     return ""
 end
 local INTERRUPTS = {
@@ -289,7 +298,7 @@ local function UpdateDist(key, unit, flag)
     if UnitExists(unit) and not P(UnitIsUnit, unit, "player") then
         txt = DistanceText(Distance(unit))
     elseif ns.Preview() then
-        txt = "20-30 " .. T("yd")
+        txt = DistanceText(20, 30)
     end
     if txt and txt ~= "" then
         fs:SetText(txt)

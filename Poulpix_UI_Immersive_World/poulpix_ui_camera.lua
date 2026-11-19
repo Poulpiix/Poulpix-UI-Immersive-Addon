@@ -56,7 +56,7 @@ ns.Camera_GetCVar, ns.Camera_SetCVar = GetCV, SetCV
 local MANAGED = {
     "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable",
     "test_cameraTargetFocusInteractEnable", "test_cameraHeadMovementStrength", "CameraKeepCharacterCentered",
-    "CameraReduceUnexpectedMovement", "cameraDistanceMaxZoomFactor",
+    "CameraReduceUnexpectedMovement",
 }
 local function Backup()
     local b = ns.root.cameraBackup
@@ -301,7 +301,7 @@ local function CreateCinematic()
     hd:SetHeight(50)
     hd:SetPoint("CENTER", box.top, "CENTER", 0, 0)
     hd.logo = hd:CreateTexture(nil, "OVERLAY")
-    hd.logo:SetTexture("Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\logo.tga")
+    hd.logo:SetTexture("Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Icons\\poulpix_logo.tga")
     hd.logo:SetWidth(48)
     hd.logo:SetHeight(48)
     hd.logo:SetPoint("LEFT", hd, "LEFT", 0, 0)
@@ -331,11 +331,11 @@ local function FillMeditation()
     if col then m.name:SetTextColor(col.r, col.g, col.b) end
     local hd = box.header
     if hd then
+        -- the addon's logo keeps its own colours
+        hd.logo:SetVertexColor(1, 1, 1, 1)
         if col then
-            hd.logo:SetVertexColor(col.r, col.g, col.b, 1)
             hd.sub:SetTextColor(col.r, col.g, col.b)
         else
-            hd.logo:SetVertexColor(0.95, 0.95, 0.95, 1)
             hd.sub:SetTextColor(0.95, 0.95, 0.95)
         end
         local tw = 0
@@ -400,6 +400,18 @@ local function Quiet(on)
             end
         end
     elseif on then
+        -- the mouse on the chat shows it again (poulpix_ui_world.lua): not put back to 0 under it, which
+        -- made it blink in flight; once the mouse leaves, the chat fades out and stays hidden
+        if ns.Hover_Chat and ns.Hover_Chat() then
+            cam.chatHover = true
+            return
+        end
+        -- after the mouse left: the chat fades out first, then is kept at 0
+        if cam.chatHover then
+            local a = ns.Chat_FollowAlpha and ns.Chat_FollowAlpha() or 0
+            if a > 0.02 then return end
+            cam.chatHover = nil
+        end
         for _, f in ipairs(parts) do
             local ok, a = pcall(f.GetAlpha, f)
             if ok and a and a > 0 then pcall(f.SetAlpha, f, 0) end
@@ -528,6 +540,17 @@ local function EnterSituation(new, instant)
     SetRotation(s.rotate or 0)
     if s.hide == "none" and old and S(old).hide ~= "none" and ns.Reveal then ns.Reveal() end
 end
+-- the bottom black band in UIParent units: the solid part and the brushed edge above it (0 when hidden)
+function ns.Camera_Band()
+    if not box or not box:IsShown() or (cam.barsP or 0) <= 0 then return 0, 0 end
+    local ok, h, eh = pcall(function()
+        local k = WorldFrame:GetEffectiveScale() / math.max(0.01, UIParent:GetEffectiveScale())
+        local e = box.bottomEdge:IsShown() and (box.bottomEdge:GetHeight() or 0) * 0.5 or 0
+        return (box.bottom:GetHeight() or 0) * k, e * k
+    end)
+    if ok and type(h) == "number" then return h, eh or 0 end
+    return 0, 0
+end
 function ns.Camera_HidesHUD()
     if not cam.active or not cam.current then return false end
     return S(cam.current).hide ~= "none"
@@ -540,8 +563,60 @@ end
 function ns.Camera_Status()
     return cam.active, cam.current, #cam.stack, GetCV("test_cameraOverShoulder") ~= nil
 end
+-- max camera distance (cameraDistanceMaxZoomFactor, the game's "/console" setting) chosen with a slider and set
+-- again at every load and reload; the value found before is put back when turned off. The slider goes up to the
+-- limit of the client: probed once at load (the game clamps a value too high to its own maximum), 2.6 when
+-- the probe tells nothing. Only this setting drives the CVar (the situation camera no longer touches it).
+local ZOOM_FALLBACK, ZOOM_MIN = 2.6, 1
+local function ProbeZoomLimit()
+    if cam.zoomLimit then return cam.zoomLimit end
+    local cur = GetCV("cameraDistanceMaxZoomFactor")
+    local limit
+    if cur ~= nil then
+        SetCV("cameraDistanceMaxZoomFactor", ZOOM_MIN)
+        SetCV("cameraDistanceMaxZoomFactor", 50)
+        local v = tonumber(GetCV("cameraDistanceMaxZoomFactor"))
+        if v and v > ZOOM_MIN + 0.05 and v < 49 then limit = math.floor(v * 10 + 0.5) / 10 end
+        SetCV("cameraDistanceMaxZoomFactor", cur)
+    end
+    cam.zoomLimit = limit or ZOOM_FALLBACK
+    return cam.zoomLimit
+end
+function ns.Camera_ZoomLimit()
+    return cam.zoomLimit or ZOOM_FALLBACK
+end
+local function MaxZoomAlways()
+    if not ns.db or not ns.root then return end
+    local c = ns.db.camera
+    local r = ns.root
+    -- older settings: the situation camera's distance and its saved original value move here
+    if (c.maxDistance or 0) > 0 then
+        c.maxZoomValue = c.maxDistance
+        c.maxDistance = 0
+    end
+    local b = r.cameraBackup
+    if b and b.cameraDistanceMaxZoomFactor ~= nil then
+        if r.maxZoomOrig == nil then r.maxZoomOrig = b.cameraDistanceMaxZoomFactor end
+        b.cameraDistanceMaxZoomFactor = nil
+    end
+    if c.maxZoom ~= false then
+        if r.maxZoomOrig == nil then r.maxZoomOrig = GetCV("cameraDistanceMaxZoomFactor") or false end
+        local limit = ns.Camera_ZoomLimit()
+        local v = tonumber(c.maxZoomValue) or limit
+        if v > limit then v = limit end
+        if v < ZOOM_MIN then v = ZOOM_MIN end
+        SetCV("cameraDistanceMaxZoomFactor", v)
+    elseif r.maxZoomOrig ~= nil then
+        if r.maxZoomOrig then SetCV("cameraDistanceMaxZoomFactor", r.maxZoomOrig) end
+        r.maxZoomOrig = nil
+    end
+end
 function ns.Camera_Apply()
     if not ns.db or not cam.frame then return end
+    ns.Camera_ApplyInner()
+    pcall(MaxZoomAlways)
+end
+function ns.Camera_ApplyInner()
     local c = ns.db.camera
     if c.enabled then
         if not cam.active then
@@ -552,12 +627,6 @@ function ns.Camera_Apply()
             for i = #cam.stack, 1, -1 do cam.stack[i] = nil end
             cam.shoulder = tonumber(GetCV("test_cameraOverShoulder")) or 0
             EnterSituation(Evaluate(), true)
-        end
-        local b = ns.root.cameraBackup
-        if (c.maxDistance or 0) > 0 then
-            SetCV("cameraDistanceMaxZoomFactor", c.maxDistance)
-        elseif b.cameraDistanceMaxZoomFactor then
-            SetCV("cameraDistanceMaxZoomFactor", b.cameraDistanceMaxZoomFactor)
         end
         local s = S(cam.current)
         ApplyCVars(s)
@@ -573,10 +642,23 @@ function ns.Camera_Apply()
         if ns.Reveal then ns.Reveal() end
     end
 end
+-- the NPC dialogue close-up came at 4 yards with the camera 1 yard aside: turned towards the NPC, it went into
+-- the character (bigger races above all). The old default becomes 7 yards and 0.6 aside, once; a setting the
+-- player changed is kept.
+local function MigrateDialogue()
+    local c = ns.db and ns.db.camera
+    local d = c and c.sit and c.sit.dialogue
+    if not d or c.dialogueFix1 then return end
+    c.dialogueFix1 = true
+    if d.zoomMode == "set" and d.zoom == 4 then d.zoom = 7 end
+    if d.shoulder == 1 then d.shoulder = 0.6 end
+end
 function ns.Camera_Init()
+    pcall(MigrateDialogue)
     if cam.frame then return end
     CreateCinematic()
     cam.frame = CreateFrame("Frame", "PoulpixUICamera")
+    pcall(ProbeZoomLimit)
     if ns.HSF then
         if CameraZoomIn then ns.HSF("CameraZoomIn", function(n) OnUserZoom(true, n) end) end
         if CameraZoomOut then ns.HSF("CameraZoomOut", function(n) OnUserZoom(false, n) end) end
@@ -596,7 +678,9 @@ function ns.Camera_Init()
         RunCinematic(dt)
     end)
     cam.frame:RegisterEvent("PLAYER_LOGOUT")
-    cam.frame:SetScript("OnEvent", function()
+    cam.frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    cam.frame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_ENTERING_WORLD" then pcall(MaxZoomAlways) return end
         SetRotation(0)
         EndZoom()
         if cam.uiTouched then UIParent:SetAlpha(1) end

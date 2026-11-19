@@ -1195,6 +1195,34 @@ local function UpdateAuras(o)
     FillRow(o.buffs, unit, "HELPFUL", allowed and s.plateBuffs and (isPlayer or s.plateBuffsNPC))
     FillRow(o.debuffs, unit, "HARMFUL", allowed and s.plateDebuffs and (isPlayer or s.plateDebuffsNPC))
 end
+-- a big Horde or Alliance emblem (the game's own) above the plates of the players of the other faction
+local FACTION_TEX = { Horde = "Interface\\Timer\\Horde-Logo", Alliance = "Interface\\Timer\\Alliance-Logo" }
+local function FactionTag(o, fac)
+    local s = ns.db.show
+    local tag = rawget(o, "factionTag")
+    if s.plateFaction == false or not FACTION_TEX[fac or ""] then
+        if tag then tag:Hide() end
+        o.factionDiag = s.plateFaction == false and "option off" or ("no tag (" .. tostring(fac) .. ")")
+        return
+    end
+    if not tag then
+        tag = o:CreateTexture(nil, "OVERLAY", nil, 7)
+        o.factionTag = tag
+    end
+    local c = ns.db.plateFaction or {}
+    local size = math.max(24, math.min(200, c.size or 72))
+    tag:SetTexture(FACTION_TEX[fac])
+    tag:SetSize(size, size)
+    tag:ClearAllPoints()
+    tag:SetPoint("BOTTOM", o.bar.frame, "TOP", 0, math.max(0, math.min(150, c.y or 20)))
+    tag:SetAlpha(math.max(0.2, math.min(1, c.alpha or 1)))
+    tag:Show()
+    o.factionDiag = fac
+end
+local function PlayerFaction()
+    local ok, f = pcall(UnitFactionGroup, "player")
+    return ok and type(f) == "string" and f or nil
+end
 local function Build(plate)
     local o = CreateFrame("Frame", nil, plate)
     o:SetWidth(BAR_W + 24)
@@ -1270,11 +1298,22 @@ local function LayoutPlateCast(o)
     ns.PlaceValueText(o.castText, o.cast.frame, tpos, c.textX, (c.textY or 0) + ((tpos == "below") and 3 or 0))
     o.gen = layoutGen
 end
-local function ShowCast(o, spell, frac, br, bg, bb, ba, locked)
+local function ShowCast(o, spell, frac, br, bg, bb, ba, locked, timer, channel)
     if o.gen ~= layoutGen then LayoutPlateCast(o) end
+    if timer then
+        local cr, cg, cb, ca = ns.CastColour(nil, o.unit)
+        local ok = o.cast:Timer(timer, channel, cr, cg, cb, ca, br, bg, bb, ba)
+        o.castDiag = ok and "game timer (times hidden by the game)" or "game timer refused"
+        pcall(o.castText.SetText, o.castText, spell)
+        o.castText:SetTextColor(0.85, 0.85, 0.8)
+        o.cast.frame:Show()
+        if ns.db.plateCast and ns.db.plateCast.text == false then o.castText:Hide() else o.castText:Show() end
+        return
+    end
     if frac then
         local cr, cg, cb, ca = ns.CastColour(locked, rawget(o, "simKind") == nil and o.unit or nil)
         o.cast:Set(frac, 1, cr, cg, cb, ca, br, bg, bb, ba)
+        o.castDiag = "times read"
         o.castText:SetText(spell or "")
         o.castText:SetTextColor(0.85, 0.85, 0.8)
         o.cast.frame:Show()
@@ -1445,6 +1484,26 @@ local function Update(o)
         pcall(function() pl = UnitIsPlayer(unit) and true or false end)
         o.classDiag = pl and "player, class colour not readable" or "not a player"
     end
+    -- enemy creatures in threat colours: blue while they are on you, orange while you are losing them,
+    -- red when they are not on you; untouched out of a fight with you (no threat entry) or tapped by others
+    o.threatDiag = nil
+    if db.show.plateThreat ~= false and not cr then
+        local enemy, tapped = false, false
+        pcall(function()
+            enemy = UnitCanAttack("player", unit) and not UnitIsPlayer(unit) and true or false
+            tapped = UnitIsTapDenied and UnitIsTapDenied(unit) and true or false
+        end)
+        if enemy and not tapped then
+            local ok, st = pcall(UnitThreatSituation, "player", unit)
+            if ok and type(st) == "number" and not (type(issecretvalue) == "function" and issecretvalue(st)) then
+                local key = (st >= 3 and "plateAggro") or (st == 2 and "plateAggroLosing") or "plateNoAggro"
+                r, g, b = ns.Col(key)
+                o.threatDiag = key
+            else
+                o.threatDiag = ok and (st == nil and "no threat entry" or "threat hidden by the game") or "threat error"
+            end
+        end
+    end
     local br, bg, bb, ba = ns.Col("healthBg")
     local hp, max = UnitHealth(unit), UnitHealthMax(unit)
     if UnitIsDeadOrGhost(unit) then hp = 0 end
@@ -1495,10 +1554,39 @@ local function Update(o)
         showClass = ns.SetClassIcon(o.class.icon, class, "class")
     end
     if showClass then o.class:Show() else o.class:Hide() end
-    local spell, frac, locked
-    if db.show.plateCast then spell, frac, locked = ns.GetCastProgress(unit) end
-    ShowCast(o, spell, frac, br, bg, bb, ba, locked)
-    local castOn = frac ~= nil
+    -- the emblem of the other faction above its players, as soon as their plate shows. The game hides the
+    -- faction of the plates other than the target's (secret value): an enemy player we can attack is then of
+    -- the other faction (duels and free-for-all zones aside, where the faction is readable)
+    do
+        local fac, how
+        local isPl, enemy = false, false
+        pcall(function() isPl = UnitIsPlayer(unit) and true or false end)
+        pcall(function() enemy = UnitCanAttack("player", unit) and true or false end)
+        if isPl and enemy then
+            local mine = PlayerFaction()
+            local okF, f = pcall(UnitFactionGroup, unit)
+            local readable = false
+            pcall(function() readable = okF and type(f) == "string" and not IsSecret(f) and (f == "Horde" or f == "Alliance") end)
+            if readable then
+                if f ~= mine then fac, how = f, "read" else how = "same faction (duel)" end
+            elseif mine == "Horde" or mine == "Alliance" then
+                fac, how = (mine == "Horde") and "Alliance" or "Horde", "deduced"
+            end
+        end
+        FactionTag(o, fac)
+        if how then o.factionDiag = tostring(fac) .. " (" .. how .. ")" end
+    end
+    local spell, frac, locked, timer, channel
+    if db.show.plateCast then
+        spell, frac, locked = ns.GetCastProgress(unit)
+        if frac == nil then
+            local n, d, ch = ns.GetCastTimer(unit)
+            if d then spell, timer, channel = n, d, ch end
+        end
+    end
+    ShowCast(o, spell, frac, br, bg, bb, ba, locked, timer, channel)
+    if not (frac or timer) then o.castDiag = db.show.plateCast and "no cast" or "option off" end
+    local castOn = frac ~= nil or timer ~= nil
     if castOn ~= (o.castOn or false) then
         o.castOn = castOn
         pcall(UpdateAuras, o)
@@ -1764,6 +1852,8 @@ function ns.Nameplates_Diag()
                 tostring(eb and rawget(eb, "engineOn") and rawget(eb, "engineUnit") or "off"),
                 tostring(ed and rawget(ed, "engineOn") and rawget(ed, "engineUnit") or "off"))
             line = line .. " | class: " .. tostring(rawget(o, "classDiag") or "?")
+            line = line .. " | cast: " .. tostring(rawget(o, "castDiag") or "?")
+            line = line .. " | threat: " .. tostring(rawget(o, "threatDiag") or "-")
             local pl = rawget(o, "plate")
             if pl and pl[1] and pl[9] then
                 line = line .. string.format(" | brush: left=%s right=%s", N(M(pl[1], "GetLeft")), N(M(pl[9], "GetRight")))
@@ -1837,6 +1927,8 @@ local function SimUpdate(o)
     end
     local showClass = def.class and db.show.plateClass and ns.SetClassIcon(o.class.icon, def.class, "class")
     if showClass then o.class:Show() else o.class:Hide() end
+    -- the enemy player of the simulation wears the other faction's emblem
+    FactionTag(o, def.kind == "enemyPlayer" and ((PlayerFaction() == "Horde") and "Alliance" or "Horde") or nil)
     local nameOnly = def.friendly and (db.show.friendlyBars or "group") ~= "always" or false
     if not def.friendly then
         nameOnly = not KindShows(def.kind == "enemyPlayer" and db.show.enemyBars or db.show.monsterBars, "always")

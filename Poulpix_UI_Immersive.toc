@@ -2,7 +2,11 @@
 ## Title: Poulpix UI Immersive
 ## Notes: Minimal, peripheral HUD with fading, masks and vignette, situation camera and waypoints.
 ## Author: Poulpix
-## Version: 0.9.91
+## Version: 0.9.92
+## IconTexture: Interface\AddOns\Poulpix_UI_Immersive\Poulpix_UI_Immersive_Media\Icons\poulpix_logo
+## AddonCompartmentFunc: PoulpixUI_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: PoulpixUI_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: PoulpixUI_OnAddonCompartmentLeave
 ## SavedVariables: PoulpixUIImmersiveDB, ImmersiveHUDDB
 ## OptionalDeps:
 ## X-License: All rights reserved
@@ -21,6 +25,7 @@ Poulpix_UI_Immersive_Locales\poulpix_ui_locales_group.lua
 Poulpix_UI_Immersive_Locales\poulpix_ui_locales_hud.lua
 Poulpix_UI_Immersive_Locales\poulpix_ui_locales_windows.lua
 Poulpix_UI_Immersive_Locales\poulpix_ui_locales_setup.lua
+Poulpix_UI_Immersive_Locales\poulpix_ui_locales_lfg.lua
 Poulpix_UI_Immersive_Core\poulpix_ui_profiles.lua
 Poulpix_UI_Immersive_Core\poulpix_ui_core.lua
 Poulpix_UI_Immersive_Core\poulpix_ui_share.lua
@@ -33,6 +38,7 @@ Poulpix_UI_Immersive_HUD\poulpix_ui_nameplates.lua
 Poulpix_UI_Immersive_World\poulpix_ui_world.lua
 Poulpix_UI_Immersive_World\poulpix_ui_camera.lua
 Poulpix_UI_Immersive_World\poulpix_ui_waypoint.lua
+Poulpix_UI_Immersive_World\poulpix_ui_taxidata.lua
 Poulpix_UI_Immersive_World\poulpix_ui_travel.lua
 Poulpix_UI_Immersive_World\poulpix_ui_taxizones.lua
 Poulpix_UI_Immersive_World\poulpix_ui_mirror.lua
@@ -63,6 +69,13 @@ Poulpix_UI_Immersive_HUD\poulpix_ui_tools.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_gear_data.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_gear.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_junk.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_goldrate.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_spelldata.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_dungeondata.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_levelup.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_launcher.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_merchant.lua
+Poulpix_UI_Immersive_HUD\poulpix_ui_lfg.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_auto.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_groupplus.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_plateplus.lua
@@ -71,6 +84,7 @@ Poulpix_UI_Immersive_HUD\poulpix_ui_hudplus.lua
 Poulpix_UI_Immersive_HUD\poulpix_ui_keybind.lua
 Poulpix_UI_Immersive_World\poulpix_ui_chatplus.lua
 Poulpix_UI_Immersive_Bags\poulpix_ui_bags_data.lua
+Poulpix_UI_Immersive_Bags\poulpix_ui_questdone.lua
 Poulpix_UI_Immersive_Bags\poulpix_ui_bags.lua
 Poulpix_UI_Immersive_Skin\poulpix_ui_win_classic.lua
 Poulpix_UI_Immersive_Skin\poulpix_ui_win_macros.lua

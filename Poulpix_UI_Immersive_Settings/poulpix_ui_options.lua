@@ -5,7 +5,8 @@ local GOLD_R, GOLD_G, GOLD_B = 0.95, 0.85, 0.55
 local WIN_W, WIN_H = 940, 700
 local NAV_W = 200
 local HEAD_H = 72
-local LOGO = "Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\logo.tga"
+-- the addon's logo (the same as on the minimap button and in the addon list), shown in its own colours
+local LOGO = "Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Icons\\poulpix_logo.tga"
 local LOGO_SIZE = 72
 local NAV_TOP = 166
 local COL_W = 330
@@ -92,6 +93,7 @@ local COLOR_LIST = {
     { "mana", "Mana" }, { "rage", "Rage" }, { "energy", "Energy" }, { "focus", "Focus" },
     { "combo", "Combo points" }, { "cast", "Cast bar" }, { "castLocked", "Cast bar (cannot be interrupted)" },
     { "castKickReady", "Cast bar (your interrupt ready)" }, { "castKickLater", "Cast bar (your interrupt not ready)" },
+    { "plateAggro", "Nameplate: you have aggro" }, { "plateAggroLosing", "Nameplate: losing aggro" }, { "plateNoAggro", "Nameplate: no aggro" },
     { "xp", "XP bar" }, { "xpRested", "XP bar (rested)" },
     { "targetHostile", "Target hostile" }, { "targetNeutral", "Target neutral" }, { "targetFriendly", "Target friendly" },
     { "questTitle", "Quest title" }, { "questObjective", "Quest objective" }, { "prompt", "Prompt text" },
@@ -1372,10 +1374,25 @@ PAGES.plates = function(B, db)
     HealFxChecks(B, db, "absorbPlates", "healPlates", On)
     B.Check("Enemy player nameplates in class colours", S("classColorEnemy"), SS("classColorEnemy"), On)
     B.Check("Friendly player nameplates in class colours", S("classColorFriendly"), SS("classColorFriendly"), Friendly)
+    local function Threat() return On() and db.show.plateThreat ~= false end
+    B.Check("Enemy nameplates in threat colours", function() return db.show.plateThreat ~= false end, SS("plateThreat"), On)
+    B.Row()
+    B.Color("plateAggro", "You have aggro", Threat)
+    B.Color("plateAggroLosing", "Losing aggro", Threat)
+    B.Color("plateNoAggro", "No aggro", Threat)
     B.Section("Name and level")
     B.Dropdown("Level on the nameplates", { { "hidden", "Hidden" }, { "name", "Before the name" } },
         function() return db.show.plateLevel or "hidden" end, function(v) db.show.plateLevel = v end, On)
     B.Check("Class icon on player nameplates", S("plateClass"), SS("plateClass"), On)
+    B.Section("Faction emblem")
+    B.Check("Horde or Alliance emblem above the players of the other faction", function() return db.show.plateFaction ~= false end,
+        function(v) db.show.plateFaction = v end, On)
+    local pf = Live("plateFaction")
+    local function PF() return On() and db.show.plateFaction ~= false end
+    B.Slider("Emblem size", function() return pf.size or 72 end, function(v) pf.size = v end, 24, 200, 2, "%d", PF)
+    B.Slider("Height above the bar", function() return pf.y or 20 end, function(v) pf.y = v end, 0, 150, 1, "%d", PF)
+    B.Slider("Emblem opacity", function() return math.floor((pf.alpha or 1) * 100 + 0.5) end, function(v) pf.alpha = v / 100 end, 20, 100, 5, "%d%%", PF)
+    B.Note("Faction emblem note")
     B.Section("Health text")
     TextPlace(B, db, "plate", "health", On)
     B.Row()
@@ -1697,6 +1714,8 @@ PAGES.minimap = function(B, db)
     B.Section("Minimap")
     B.Check("Show minimap", S("minimap"), SS("minimap"))
     B.Check("Show clock", S("clock"), SS("clock"))
+    B.Check("Button of Poulpix UI Immersive on the minimap", function() return db.show.minimapIcon ~= false end, SS("minimapIcon"), On)
+    B.Check("Minimap fully zoomed out at login (mouse wheel to zoom)", function() return db.show.minimapZoomOut ~= false end, SS("minimapZoomOut"), On)
     B.Check("Addon buttons always visible (off: on mouse over)", S("minimapButtons"), SS("minimapButtons"), On)
     B.Check("Gather the addon buttons in a bag (a small button on the minimap opens it)", S("minimapBag"), SS("minimapBag"), On)
     B.Note("Minimap bag note")
@@ -1722,6 +1741,10 @@ PAGES.minimap = function(B, db)
         function() return QI().corner or "BOTTOMRIGHT" end, function(v) QI().corner = v end, On)
     B.Slider("Horizontal offset", function() return QI().x or -2 end, function(v) QI().x = v end, -80, 80, 1, "%d", On)
     B.Slider("Vertical offset", function() return QI().y or 24 end, function(v) QI().y = v end, -80, 80, 1, "%d", On)
+    B.Note("Queue eye drag note")
+    B.Button("Put the eye back on the minimap", function()
+        if ns.Frames_MinimapQueueBack then ns.Frames_MinimapQueueBack() end
+    end, On)
     B.Section("Menu and bags")
     B.Check("Show game menu dock", S("micro"), SS("micro"))
     B.Check("Show bag dock", S("bags"), SS("bags"))
@@ -1868,9 +1891,9 @@ PAGES.bags = function(B, db)
     local function Opt(key) return function() return D()[key] end end
     local function Set(key) return function(v) D()[key] = v; Re() end end
     B.Section("Layout")
-    B.Dropdown("Display", { { "category", "Categories" }, { "grid", "One grid" }, { "list", "List (name, count, price)" } }, Opt("view"), Set("view"), On)
-    B.Slider("List row height", Opt("listRow"), Set("listRow"), 16, 32, 1, "%d", function() return On() and D().view == "list" end)
-    B.Slider("List width", Opt("listWidth"), Set("listWidth"), 220, 520, 10, "%d", function() return On() and D().view == "list" end)
+    -- the list view is gone: a bag set to it shows the categories
+    B.Dropdown("Display", { { "category", "Categories" }, { "grid", "One grid" } },
+        function() return (D().view == "grid") and "grid" or "category" end, Set("view"), On)
     B.Slider("Slots per row", Opt("columns"), Set("columns"), 4, 24, 1, "%d", On)
     B.Slider("Bank slots per row", Opt("bankColumns"), Set("bankColumns"), 4, 24, 1, "%d", function() return On() and D().bank ~= false end)
     B.Slider("Slot size", Opt("size"), Set("size"), 24, 56, 1, "%d", On)
@@ -1881,6 +1904,8 @@ PAGES.bags = function(B, db)
     B.Check("Slot edge in the item's quality colour", Opt("quality"), Set("quality"), On)
     B.Check("Coin on grey items that sell", Opt("junk"), Set("junk"), On)
     B.Check("Glow on new items", Opt("newItems"), Set("newItems"), On)
+    B.Check("Quest items no longer needed in their own section", function() return D().questDone ~= false end, Set("questDone"), On)
+    B.Note("Quest items no longer needed note")
     B.Check("Sell junk button at vendors", Opt("sellJunk"), Set("sellJunk"), On)
     B.Check("Quick actions button (Disenchant, Pick Lock)", Opt("quick"), Set("quick"), On)
     B.Check("Alt + click casts the quick action", Opt("quickAlt"), Set("quickAlt"), On)
@@ -1903,18 +1928,78 @@ PAGES.gear = function(B, db)
     B.Check("Gains and losses stat by stat", Get("details"), Set("details"), function() return On() and g.tooltip ~= false end)
     B.Check("Green arrow on the upgrades in the bags", Get("arrows"), Set("arrows"), On)
     B.Check("A message when you loot an upgrade", Get("loot"), Set("loot"), On)
+    local GJ = ns.Gear or {}
+    -- the page again (the editor of an own profile shows or goes), once the click is over
+    local function Rebuild()
+        if ns.Options_RebuildPage and C_Timer and C_Timer.After then
+            C_Timer.After(0, function() ns.Options_RebuildPage("gear") end)
+        end
+    end
+    local function IsOwn(v) return type(v) == "string" and v:sub(1, 2) == "p:" end
     B.Section("Score profile")
-    local items = ns.Gear and ns.Gear.Profiles and ns.Gear.Profiles() or { { "auto", "Automatic (talents and level)" } }
-    B.Dropdown("Profile", items, function() return g.profile or "auto" end, Set("profile"), On)
-    B.Dropdown("Leveling: solo or in dungeons", { { "solo", "Solo" }, { "dungeon", "Dungeons" } },
+    local function Items() return GJ.Profiles and GJ.Profiles() or { { "auto", "Automatic (talents and level)" } } end
+    B.Dropdown("Profile", Items, function() return g.profile or "auto" end, function(v)
+        local was = g.profile
+        Set("profile")(v)
+        if IsOwn(was) or IsOwn(v) then Rebuild() end
+    end, On)
+    B.Dropdown("Leveling: solo or in a group", { { "solo", "Solo" }, { "dungeon", "Group (dungeons)" } },
         function() return g.context or "solo" end, Set("context"), On)
     B.Note("Gear judge credit")
+    -- the player's own profiles: made from the profile in use, then each weight typed in
+    B.Section("Your own profiles")
+    B.Note("Own profiles note")
+    B.Button("New profile from the one in use", function() if GJ.NewCustom and GJ.NewCustom() then Rebuild() end end, On)
+    local own, id = nil, nil
+    if GJ.Custom then own, id = GJ.Custom() end
+    if own then
+        B.Button("Delete this profile", function() if GJ.DeleteCustom then GJ.DeleteCustom(id) end Rebuild() end, On)
+        B.Row()
+        local name = B.Input("Profile name", 40)
+        name:SetText(own.name or "")
+        local function SaveName(self)
+            local t = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if t ~= "" then own.name = t end
+            self:SetText(own.name or "")
+            if ns.Gear_Changed then ns.Gear_Changed() end
+        end
+        name:SetScript("OnEnterPressed", function(self) SaveName(self); self:ClearFocus() end)
+        name:SetScript("OnEditFocusLost", SaveName)
+        B.Sub("Weights of this profile")
+        B.Note("Stat weights units note")
+        own.w = own.w or {}
+        local function Fmt(v)
+            if not v or v == 0 then return "0" end
+            local s = string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")
+            return s
+        end
+        for _, k in ipairs(GJ.CustomStats and GJ.CustomStats() or {}) do
+            local label = (GJ.StatName and GJ.StatName(k) or k) .. "  (" .. (GJ.StatUnit and GJ.StatUnit(k) or "") .. ")"
+            local e = B.Input(label, 8)
+            e:SetText(Fmt(own.w[k]))
+            local function Commit(self)
+                local v = tonumber(((self:GetText() or ""):gsub(",", ".")))
+                if v and v > 0 then own.w[k] = math.floor(v * 100 + 0.5) / 100 else own.w[k] = nil end
+                self:SetText(Fmt(own.w[k]))
+                if ns.Gear_Changed then ns.Gear_Changed() end
+            end
+            e:SetScript("OnEnterPressed", function(self) Commit(self); self:ClearFocus() end)
+            e:SetScript("OnEditFocusLost", Commit)
+            Dep(e, On)
+        end
+    end
 end
 PAGES.camera = function(B, db)
     local c = Live("camera")
     local function C(k) return function() return c[k] end end
     local function CS(k) return function(v) c[k] = v end end
     local function On() return c.enabled end
+    B.Section("Camera distance")
+    local function ZoomOn() return c.maxZoom ~= false end
+    local zoomLimit = ns.Camera_ZoomLimit and ns.Camera_ZoomLimit() or 2.6
+    B.Check("Set the camera's max distance at every load", ZoomOn, CS("maxZoom"))
+    B.Slider("Max camera distance", function() return math.min(c.maxZoomValue or zoomLimit, zoomLimit) end, CS("maxZoomValue"), 1, zoomLimit, 0.1, "%.1f", ZoomOn)
+    B.Note("Max camera distance note")
     B.Section("Camera")
     B.Note("Camera note")
     B.Check("Situation camera", C("enabled"), CS("enabled"))
@@ -1928,7 +2013,6 @@ PAGES.camera = function(B, db)
     B.Dropdown("Camera mode bands", ns.BrushChoices({ "flat", "None" }),
         function() local b = db.brush; return (b and b.camera) or "flat" end,
         function(v) db.brush = db.brush or {}; db.brush.camera = v end, On)
-    B.Slider("Max camera distance (0 = game setting)", C("maxDistance"), CS("maxDistance"), 0, 2.6, 0.1, "%.1f", On)
     B.Section("Situations")
     local st = { sit = ns.CAMERA_SITUATIONS[1] }
     local function K() return st.sit end
@@ -2000,16 +2084,16 @@ PAGES.world = function(B, db)
     local function TS(k) return function(v) db.travel[k] = v end end
     B.Section("Flight timer")
     B.Note("Flight timer note")
+    B.Note("Flight route note")
     B.Check("Flight timer (element)", TG("flight"), TS("flight"))
     B.Button("Move the flight timer", function()
         ns.reopenOptions = true
         ns.Unlock()
         if not ns.state.unlocked then ns.reopenOptions = nil end
     end, TG("flight"), false, false)
-    B.Slider("Width", function() return db.blocks.flight.width end, function(v) db.blocks.flight.width = v end, 120, 500, 1, "%d", TG("flight"))
-    B.Slider("Bar height", TG("flightBarH"), TS("flightBarH"), 2, 12, 1, "%d", TG("flight"))
+    B.Slider("Width", function() return db.blocks.flight.width end, function(v) db.blocks.flight.width = v end, 300, 1600, 10, "%d", TG("flight"))
     B.Button("Forget the learnt flight times", function()
-        if ns.root then ns.root.flights = {}; ns.root.flightSpeed = {} end
+        if ns.root then ns.root.flights = {}; ns.root.flightSpeed = {}; ns.root.flightPathSpeed = {} end
     end, TG("flight"))
     B.Section("Breath bar")
     B.Note("Breath bar note")
@@ -2032,8 +2116,7 @@ PAGES.world = function(B, db)
     B.Section("World map")
     B.Check("Level range of the zones on the continent maps", TG("zoneLevels"), TS("zoneLevels"))
     B.Check("Flight masters on the map", TG("flightPins"), TS("flightPins"))
-    B.Check("Dungeon entrances on the map", TG("dungeonPins"), TS("dungeonPins"))
-    B.Slider("Map marker size", TG("pinSize"), TS("pinSize"), 10, 32, 1, "%d", function() return db.travel.flightPins or db.travel.dungeonPins end)
+    B.Slider("Map marker size", TG("pinSize"), TS("pinSize"), 10, 32, 1, "%d", function() return db.travel.flightPins end)
     B.Check("Fade the map while moving", TG("mapFade"), TS("mapFade"))
     B.Check("See the game behind the full screen map", TG("behindMap"), TS("behindMap"))
 end
@@ -2072,6 +2155,13 @@ PAGES.tools = function(B, db)
     B.Check("Gold per hour row (session loot)", AG("goldHour"), AS("goldHour"), AG("lootFeed"))
     B.Button("Start the gold per hour again", function() if ns.Auto_ResetGoldHour then ns.Auto_ResetGoldHour() end end,
         function() return db.auto.lootFeed and db.auto.goldHour end)
+    B.Section("Gold counter")
+    B.Note("Gold counter note")
+    local function GS(k) return function(v) db.auto[k] = v; if ns.Gold_Apply then ns.Gold_Apply() end end end
+    local function GOn() return db.auto.goldRate ~= false end
+    B.Check("Gold counter in the gold tooltip (bags, data bar)", GOn, GS("goldRate"))
+    B.Slider("Looted items shown", function() return db.auto.goldRows or 8 end, GS("goldRows"), 0, 20, 1, "%d", GOn)
+    B.Button("Reset the counter", function() if ns.Gold_Reset then ns.Gold_Reset() end end, GOn)
     B.Section("Junk: what is junk")
     B.Note("Junk rules note")
     -- every rule change forgets the cached answers of the junk engine (poulpix_ui_junk.lua)
@@ -2122,6 +2212,22 @@ PAGES.tools = function(B, db)
     B.Check("Time", HG("dbTime"), HS("dbTime"), HG("dataBar"))
     B.Check("Dark band behind the bar", HGT("dbBackground"), HS("dbBackground"), HG("dataBar"))
     B.Note("Data bar note")
+    B.Section("Level up")
+    B.Note("Level up note")
+    local function LU() return db.show.levelUp ~= false end
+    B.Check("Level up window in the addon's style (in place of the game's)", LU, function(v) db.show.levelUp = v end)
+    B.Slider("Shown for", function() return db.show.levelUpTime or 10 end, function(v) db.show.levelUpTime = v end, 4, 30, 1, "%d s", LU)
+    B.Button("Show it (test)", function() if ns.LevelUp_Test then ns.LevelUp_Test() end end, LU)
+    B.Section("Group finder")
+    B.Note("Group finder note")
+    local function LF() return db.lfg and db.lfg.on ~= false end
+    B.Check("Group finder of the addon's own", LF, function(v) db.lfg.on = v end)
+    B.Check("Your Group Finder key opens it (in place of the game's window)", function() return db.lfg and db.lfg.ownKey ~= false end,
+        function(v) db.lfg.ownKey = v end, LF)
+    B.Button("Open the group finder", function() if ns.LFG_Toggle then ns.LFG_Toggle() end end, LF)
+    B.Section("Merchants")
+    B.Check("All the merchant's items on one page (the window grows)", function() return db.show.merchantOnePage ~= false end, function(v) db.show.merchantOnePage = v end)
+    B.Check("Quantity window without the one-stack limit (Shift + click on an item)", function() return db.show.merchantQty ~= false end, function(v) db.show.merchantQty = v end)
     B.Section("Interface")
     B.Check("Hide the red error messages (not ready yet, out of range...)", AGT("hideErrors"), AS("hideErrors"))
     B.Check("Frame rate and latency (element)", AG("fps"), AS("fps"))
@@ -2882,13 +2988,7 @@ local function BuildWindow()
     logo:SetWidth(LOGO_SIZE)
     logo:SetHeight(LOGO_SIZE)
     logo:SetPoint("TOP", win, "TOPLEFT", NAV_W / 2, -14)
-    refreshers[#refreshers + 1] = function()
-        local _, class = UnitClass("player")
-        local r, g, b = GOLD_R, GOLD_G, GOLD_B
-        local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-        if c then r, g, b = c.r, c.g, c.b end
-        logo:SetVertexColor(r, g, b, 1)
-    end
+    logo:SetVertexColor(1, 1, 1, 1)
     local title = NewText(win, 20, "OVERLAY")
     title:SetPoint("TOP", logo, "BOTTOM", 0, -6)
     title:SetJustifyH("CENTER")

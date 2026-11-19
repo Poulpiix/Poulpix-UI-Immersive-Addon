@@ -1252,6 +1252,47 @@ function ns.GetCastProgress(unit)
     end
     return name, frac, locked, channel, left, total
 end
+-- When this client hides the times of a cast (secret values: other units' casts, above all in combat),
+-- the game itself times the bar: UnitCastingDuration / UnitChannelDuration give a duration object and
+-- StatusBar:SetTimerDuration fills the bar from it, with no number read in Lua. Returns the spell name
+-- (maybe secret: only for SetText), the duration and whether it is a channel; nil when no cast.
+function ns.GetCastTimer(unit)
+    local dur, channel
+    local cd, chd = rawget(_G, "UnitCastingDuration"), rawget(_G, "UnitChannelDuration")
+    if type(cd) == "function" then
+        local ok, d = pcall(cd, unit)
+        if ok and type(d) ~= "nil" then dur = d end
+    end
+    if not dur and type(chd) == "function" then
+        local ok, d = pcall(chd, unit)
+        if ok and type(d) ~= "nil" then dur, channel = d, true end
+    end
+    if not dur then return nil end
+    -- a duration known to be over (or empty) is no cast; a secret answer counts as a cast
+    local okZ, zero = pcall(function() return dur:IsZero() == true end)
+    if okZ and zero then return nil end
+    local name
+    pcall(function()
+        if channel then name = UnitChannelInfo(unit) else name = UnitCastingInfo(unit) end
+    end)
+    return name, dur, channel
+end
+-- the bar filled by the game from a duration object (a cast fills, a channel empties)
+function Bar:Timer(dur, channel, fr, fg, fb, fa, br, bgc, bb, ba)
+    local sb = self.sb
+    if not (dur and sb.SetTimerDuration) then return false end
+    sb:SetMinMaxValues(0, 1)
+    if self.trail then self.trail:Hide() end
+    local E = rawget(_G, "Enum")
+    local dirs = E and E.StatusBarTimerDirection
+    local interp = E and E.StatusBarInterpolation
+    local dir = dirs and (channel and dirs.RemainingTime or dirs.ElapsedTime)
+    local ok = dir ~= nil and pcall(sb.SetTimerDuration, sb, dur, interp and interp.Immediate or 0, dir)
+    if not ok then ok = pcall(sb.SetTimerDuration, sb, dur) end
+    sb:SetStatusBarColor(fr, fg, fb, fa)
+    self.bgTex:SetVertexColor(br, bgc, bb, ba)
+    return ok and true or false
+end
 do
 local CHANNEL_TICKS = { { 15407, "Mind Flay", 3 }, { 689, "Drain Life", 5 }, { 5143, "Arcane Missiles", 3 },
     { 10, "Blizzard", 8 }, { 1949, "Hellfire", 15 }, { 12051, "Evocation", 4 }, { 1120, "Drain Soul", 5 },
@@ -1488,6 +1529,9 @@ local CORNER = {
 local QUEUE = { "QueueStatusButton", "QueueStatusMinimapButton", "MiniMapLFGFrame" }
 local queueOrig, queueHooked = {}, {}
 local queueBusy = false
+-- the eye sits on a block of its own: on the minimap at its corner by default, and it can be dragged
+-- anywhere in unlock mode like the mail icon (made once MinimapPiece exists, further down)
+local queuePiece
 local PlaceQueueIcon
 local function QueueCfg()
     local q = ns.db and ns.db.queueIcon
@@ -1521,9 +1565,18 @@ PlaceQueueIcon = function(obj)
             if obj:GetParent() ~= f then obj:SetParent(f) end
             obj:SetFrameStrata(f:GetFrameStrata())
             obj:SetFrameLevel(Minimap:GetFrameLevel() + 6)
-            local corner = q.corner or "BOTTOMRIGHT"
             obj:ClearAllPoints()
-            obj:SetPoint(corner, f.area or f, corner, (q.x or -2) / sc, (q.y or 24) / sc)
+            if queuePiece then
+                local block = queuePiece.Block()
+                queuePiece.Place()
+                block:Show()
+                obj:SetPoint("CENTER", block, "CENTER", 0, 0)
+                -- above its block, so the eye stays clickable
+                obj:SetFrameLevel(block:GetFrameLevel() + 1)
+            else
+                local corner = q.corner or "BOTTOMRIGHT"
+                obj:SetPoint(corner, f.area or f, corner, (q.x or -2) / sc, (q.y or 24) / sc)
+            end
         elseif o.moved then
             o.moved = false
             obj:SetParent(o.parent or UIParent)
@@ -1613,6 +1666,21 @@ local function CreateMinimapBlock()
     return f
 end
 local minimapOrig = {}
+-- the minimap starts fully zoomed out at every login and /reload (show.minimapZoomOut, on by default): the game
+-- keeps the last zoom, indoors and outdoors apart
+local function SetCV(name, value)
+    local set = (C_CVar and C_CVar.SetCVar) or rawget(_G, "SetCVar")
+    if set then pcall(set, name, value) end
+end
+local zoomEv = CreateFrame("Frame")
+zoomEv:RegisterEvent("PLAYER_ENTERING_WORLD")
+zoomEv:SetScript("OnEvent", function(_, _, isLogin, isReload)
+    if not (isLogin or isReload) then return end
+    if not (ns.db and ns.db.show and ns.db.show.minimap) or ns.db.show.minimapZoomOut == false then return end
+    SetCV("minimapZoom", "0")
+    SetCV("minimapInsideZoom", "0")
+    if Minimap and Minimap.SetZoom then pcall(Minimap.SetZoom, Minimap, 0) end
+end)
 function ns.Frames_ApplyMinimap()
     local f = blocks.minimap
     local d = ns.db.blocks.minimap
@@ -1638,6 +1706,15 @@ function ns.Frames_ApplyMinimap()
                 end
             end
             f.cornerCaptured = true
+            -- its zoom buttons are hidden: the mouse wheel zooms in and out (unless the game already does it)
+            if Minimap.GetScript and not Minimap:GetScript("OnMouseWheel") then
+                Minimap:EnableMouseWheel(true)
+                Minimap:SetScript("OnMouseWheel", function(self, delta)
+                    local z, levels = self:GetZoom() or 0, self:GetZoomLevels() or 1
+                    if delta > 0 then z = math.min(z + 1, levels - 1) else z = math.max(z - 1, 0) end
+                    self:SetZoom(z)
+                end)
+            end
             if MinimapCluster then
                 MinimapCluster:SetAlpha(0)
                 pcall(MinimapCluster.EnableMouse, MinimapCluster, false)
@@ -1854,7 +1931,7 @@ local function MinimapPiece(o)
             local pt = CORNER_POINTS[d.point] and d.point or "BOTTOMLEFT"
             block:SetPoint(pt, UIParent, pt, d.x * k, d.y * k)
         else
-            local pt = o.point or "BOTTOMLEFT"
+            local pt = (o.anchor and o.anchor()) or o.point or "BOTTOMLEFT"
             local dx, dy = o.dx, o.dy
             if o.offset then dx, dy = o.offset() end
             block:SetPoint(pt, f.area or f, pt, dx, dy)
@@ -1902,6 +1979,12 @@ local function MinimapPiece(o)
     end
     return P
 end
+queuePiece = MinimapPiece({ key = "minimapQueue", label = "Group finder eye", point = "BOTTOMRIGHT",
+    anchor = function() return QueueCfg().corner or "BOTTOMRIGHT" end,
+    offset = function() local q = QueueCfg() return q.x or -2, q.y or 24 end,
+    size = function() local n = math.max(12, math.min(64, QueueCfg().size or 24)) return n, n end,
+    moved = function() pcall(ApplyQueueIcons) end })
+ns.Frames_MinimapQueueBack = function() pcall(queuePiece.Back); pcall(ApplyQueueIcons) end
 -- Addon buttons bag: every addon button of the minimap goes into one panel, opened by a small button
 -- on the minimap's left edge (on by default). The panel wears the window theme (brush plate, accent).
 do
@@ -2942,16 +3025,29 @@ local function CreateTargetCastBlock()
     f.hasContent = false
     f:SetScript("OnUpdate", function(self)
         local name, frac, locked, channel, left, total
-        local held
+        local held, timer
         if ns.db.show.target and ns.db.show.targetCast and UnitExists("target") then
             name, frac, locked, channel, left, total = ns.GetCastProgress("target")
-            if frac then ns.CastSeen("target") end
-            held = (not frac) and ns.CastHold("target")
+            if frac then ns.CastSeen("target")
+            else
+                local n, d, ch = ns.GetCastTimer("target")
+                if d then name, timer, channel = n, d, ch end
+            end
+            held = (not frac) and (not timer) and ns.CastHold("target")
             if held then name, frac, locked, channel, left = held, 1, false, false, nil end
         elseif ns.Preview() and ns.db.show.targetCast then
             name, frac = "Spell name", 0.4
         end
-        if frac then
+        if timer then
+            local r, g, b, a = ns.CastColour(nil, "target")
+            local br, bg, bb, ba = Col("healthBg")
+            self.bar:Timer(timer, channel, r, g, b, a, br, bg, bb, ba)
+            ns.CastDecorate(self.bar, nil, channel, nil, false)
+            pcall(self.text.SetText, self.text, name)
+            self.text:SetTextColor(Col("prompt"))
+            self.bar.frame:Show()
+            ShowIf(self.text, ns.db.target.castText ~= false)
+        elseif frac then
             local r, g, b, a = ns.CastColour(locked, (not held) and "target" or nil)
             if held then r, g, b = Col("healthLow") end
             local br, bg, bb, ba = Col("healthBg")
@@ -2965,7 +3061,7 @@ local function CreateTargetCastBlock()
             self.bar.frame:Hide()
             self.text:Hide()
         end
-        local on = frac ~= nil
+        local on = frac ~= nil or timer ~= nil
         if on ~= self.active then
             self.active = on
             SetContent(self, on and UnitExists("target") and true or false)
@@ -3331,7 +3427,7 @@ CreatePlayerAuraBlocks = function()
             end
             return
         end
-        for _, s in ipairs(blocks.pbuffs.slots) do s:SetAttribute("spell", nil); s:SetAttribute("target-slot", nil) end
+        for _, s in ipairs(blocks.pbuffs.slots) do s:SetAttribute("spell", nil); s:SetAttribute("index", nil); s:SetAttribute("target-slot", nil) end
     end)
 end
 local function LayoutPlayerAuraSlots(f)
@@ -3344,7 +3440,10 @@ local function LayoutPlayerAuraSlots(f)
         local s = f.slots[i]
         if not s and i <= maxN then
             s = CreateFrame("Button", nil, f, "SecureActionButtonTemplate")
-            s:RegisterForClicks("RightButtonUp")
+            -- up and down: with the game's "cast on key down" option, a secure button only acts on the
+            -- press, and one registered for the release alone never did anything
+            if (C_AddOns ~= nil) or (C_Spell ~= nil) then s:RegisterForClicks("RightButtonUp", "RightButtonDown")
+            else s:RegisterForClicks("RightButtonUp") end
             s:SetAttribute("unit", "player")
             s:SetAttribute("type2", "cancelaura")
             -- the slot only takes the right click: hovering is left to the buff cell above it
@@ -3452,7 +3551,13 @@ function ns.Frames_UpdateAuraBlocks(unit)
                         local a = f.row[i]
                         local live = a and a:IsShown() and i <= n and not ns.state.sim
                         local ws = live and rawget(a, "weaponSlot") or nil
-                        s:SetAttribute("spell", (live and not ws) and a.auraName or nil)
+                        -- the buff is cancelled by its place in the player's list (the name alone did not
+                        -- cancel buffs cast by others, food, scrolls...)
+                        local idx = (live and not ws) and rawget(a, "index") or nil
+                        if type(idx) ~= "number" or (issecretvalue and issecretvalue(idx)) then idx = nil end
+                        s:SetAttribute("spell", (live and not ws and not idx) and a.auraName or nil)
+                        s:SetAttribute("index", idx)
+                        s:SetAttribute("filter", idx and "HELPFUL" or nil)
                         s:SetAttribute("target-slot", ws)
                     end
                 end

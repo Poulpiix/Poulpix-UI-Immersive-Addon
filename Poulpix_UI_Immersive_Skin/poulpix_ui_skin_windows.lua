@@ -54,7 +54,9 @@ local function HeaderOf(f)
     if type(t) == "table" and t.GetText then return h, t end
     return nil
 end
-local FULL_RECT = { LFGParentFrame = true }
+-- windows whose plate covers the whole frame: the dressing room keeps its bottom buttons in the part the game
+-- leaves out of its hit rectangle, so the plate stopped above them
+local FULL_RECT = { LFGParentFrame = true, DressUpFrame = true }
 local function Visible(f)
     if FULL_RECT[Call(f, "GetName") or ""] then return 0, 0, 0, 0 end
     local l, r, t, b = Call(f, "GetHitRectInsets")

@@ -4,7 +4,8 @@
 -- International licence (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/legalcode).
 -- Changed: the level-60 weight tables, the leveling curves (keyframes kept as they are) and the profile names
 -- of the 9 classes were converted into this one data file; the leveling-gear blend and the talent adjustments
--- of Sharpie's Gear Judge are not used.
+-- of Sharpie's Gear Judge are not used. The profile names shown are the addon's own (poulpix_ui_gear.lua); the
+-- names below are kept as the fallback of a profile it does not name.
 -- TRANSLATIONS of the profile names, stat names and stat explanations: from the locale files of Sharpie's
 -- Gear Judge, under the MIT licence below.
 --

@@ -39,11 +39,15 @@ local function ItemIcon(item)
     if GetItemIcon then return P(GetItemIcon, item) end
     return 134400
 end
+-- a game format string ("You receive loot: %s.") made into a Lua pattern: "%1$s" read as "%s", every magic
+-- character escaped (% included), %s and %d captured; the final full stop is optional (this client's loot
+-- lines come without it: "Vous recevez le butin : [x]")
 local function PatternOf(fmt)
     if not Str(fmt) then return nil end
-    local p = fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
-    p = p:gsub("%%%%%d%$s", "(.+)"):gsub("%%%%%d%$d", "(%%d+)")
+    local p = fmt:gsub("%%%d%$", "%%")
+    p = p:gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
     p = p:gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+    if p:sub(-2) == "%." then p = p:sub(1, -3) .. "%.?" end
     return "^" .. p .. "$"
 end
 local feed
@@ -141,21 +145,76 @@ end
 local patterns
 local function Patterns()
     if patterns then return patterns end
-    patterns = { loot = {}, rep = PatternOf(_G.FACTION_STANDING_INCREASED), skill = PatternOf(_G.SKILL_RANK_UP) }
+    patterns = { loot = {}, created = {}, rep = PatternOf(_G.FACTION_STANDING_INCREASED), skill = PatternOf(_G.SKILL_RANK_UP) }
     for _, k in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF_MULTIPLE",
         "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_CREATED_SELF" }) do
         local p = PatternOf(_G[k])
-        if p then patterns.loot[#patterns.loot + 1] = p end
+        if p then
+            patterns.loot[#patterns.loot + 1] = p
+            patterns.created[#patterns.loot] = k:find("CREATED") and true or false
+        end
     end
     return patterns
 end
+-- what the loot lines look like to the addon, for the saved variables (diag.LootMsg): readable or hidden from
+-- addons (secret), matched by the game's loot patterns or not
+local function LootDiag(state, msg)
+    if not ns.root then return end
+    ns.root.diag = ns.root.diag or {}
+    local text = Str(msg) and (": " .. msg:gsub("|", "||"):sub(1, 140)) or ""
+    ns.root.diag.LootMsg = date("%H:%M:%S") .. " " .. state .. text
+end
+-- the gold counter's looted items come from two sources: the loot window (each slot emptied, counted at once;
+-- solo only, in a group someone else can empty a slot) and the chat line (which this client can hide from
+-- addons). The same item seen by both within a few seconds is counted once.
+local seen = { window = {}, chat = {} }
+local function CountItem(id, link, count, source)
+    if not (id and ns.Gold_Item) then return end
+    local now = GetTime()
+    local other = seen[source == "window" and "chat" or "window"][id]
+    local left = count
+    if other and now - other.t < 6 and other.n > 0 then
+        local used = math.min(other.n, left)
+        other.n = other.n - used
+        left = left - used
+    end
+    local mine = seen[source][id]
+    if mine and now - mine.t < 6 then mine.n = mine.n + left; mine.t = now
+    else seen[source][id] = { n = left, t = now } end
+    if left > 0 then pcall(ns.Gold_Item, id, link, left) end
+end
+local lootSlots = {}
+local function OnLootOpened()
+    wipe(lootSlots)
+    local n = P(GetNumLootItems)
+    if not Num(n) then return end
+    for i = 1, n do
+        local link = P(GetLootSlotLink, i)
+        if Str(link) then
+            local _, _, qty = P(GetLootSlotInfo, i)
+            local id = tonumber(link:match("item:(%d+)"))
+            if id then lootSlots[i] = { id = id, link = link, n = (Num(qty) and qty > 0) and qty or 1 } end
+        end
+    end
+end
+local function OnLootSlotCleared(slot)
+    local sl = Num(slot) and lootSlots[slot]
+    if not sl then return end
+    lootSlots[slot] = nil
+    if IsInGroup and IsInGroup() then return end
+    CountItem(sl.id, sl.link, sl.n, "window")
+end
 local function OnLootMsg(msg)
-    if not Str(msg) then return end
-    for _, p in ipairs(Patterns().loot) do
+    if not Str(msg) then LootDiag("secret") return end
+    local pats = Patterns()
+    for i, p in ipairs(pats.loot) do
         local link, count = msg:match(p)
         if link then
             count = tonumber(count) or 1
             local id = tonumber(link:match("item:(%d+)"))
+            -- the gold counter takes every looted item (not the crafted ones), whatever the feed shows
+            LootDiag(pats.created[i] and "created" or "matched", msg)
+            if id and not pats.created[i] then CountItem(id, link, count, "chat") end
             local name = link:match("%[(.-)%]") or link
             local col = link:match("^(|c%x%x%x%x%x%x%x%x)") or ""
             local q = ns.db.auto.lootMinQuality or 0
@@ -166,6 +225,7 @@ local function OnLootMsg(msg)
             return
         end
     end
+    LootDiag("no match", msg)
 end
 local lastMoney
 local function OnMoney()
@@ -174,6 +234,7 @@ local function OnMoney()
     if Num(lastMoney) and m > lastMoney and not Busy() then
         local d = m - lastMoney
         session.money = session.money + d
+        if ns.Gold_Money then pcall(ns.Gold_Money, d) end
         if C().lootMoney ~= false then
             for _, e in ipairs(live) do
                 if e.key == "money" then
@@ -426,18 +487,38 @@ local function TrainButton()
     ShowIf(trainBtn, C().trainAll and true or false)
 end
 local opening = false
+-- an item that is still there after being used does not open (locked box, level or key needed...):
+-- tried twice at most per session, so it is not used again every 0.6 s
+local openTries = {}
+local function CursorBusy()
+    if CursorHasItem and P(CursorHasItem) then return true end
+    if GetCursorInfo and P(GetCursorInfo) ~= nil then return true end
+    return false
+end
 local function OpenContainers()
     if not C().openContainers or opening or InCombatLockdown() or Busy() then return end
+    -- never while something is on the cursor: using an item would drop it (spell being dragged to a
+    -- bar, item being moved or thrown away)
+    if CursorBusy() then
+        opening = true
+        After(1, function() opening = false; OpenContainers() end)
+        return
+    end
     local num, info, use = Container().GetContainerNumSlots, Container().GetContainerItemInfo, Container().UseContainerItem
     if not (num and info and use) then return end
     for bag = 0, 4 do
         for slot = 1, (P(num, bag) or 0) do
             local i = P(info, bag, slot)
             if type(i) == "table" and i.hasLoot == true and not i.isLocked then
-                opening = true
-                P(use, bag, slot)
-                After(0.6, function() opening = false; OpenContainers() end)
-                return
+                local id = Num(i.itemID) and i.itemID or (bag * 100 + slot)
+                local n = openTries[id] or 0
+                if n < 2 then
+                    openTries[id] = n + 1
+                    opening = true
+                    P(use, bag, slot)
+                    After(0.6, function() opening = false; OpenContainers() end)
+                    return
+                end
             end
         end
     end
@@ -568,6 +649,56 @@ function ns.Auto_Apply()
     pcall(UpdateFps)
     pcall(TrainButton)
     pcall(MakeCoords)
+    if ns.Gold_Apply then ns.Gold_Apply() end
+end
+-- the death and resurrection window can be dragged anywhere; it comes back at that place every time
+-- (Shift + right click puts it back where the game shows it)
+local DEATH_WHICH = { DEATH = true, RESURRECT = true, RESURRECT_NO_SICKNESS = true, RESURRECT_NO_TIMER = true,
+    SKINNED = true, SKINNED_REPOP = true, RECOVER_CORPSE = true, RECOVER_CORPSE_INSTANCE = true, AREA_SPIRIT_HEAL = true,
+    RECOVER_TEAMMATE = true, RECOVER_TEAMMATE_INSTANCE = true }
+local function IsDeath(f) return type(f) == "table" and DEATH_WHICH[rawget(f, "which") or ""] == true end
+local function PlaceDeath(f)
+    local p = ns.db and ns.db.deathPopup
+    if not IsDeath(f) or type(p) ~= "table" or not p.point then return end
+    f:ClearAllPoints()
+    f:SetPoint(p.point, UIParent, p.point, p.x or 0, p.y or 0)
+end
+local prepared = {}
+local function PrepareDeath(f)
+    if prepared[f] or not f.HookScript then return end
+    prepared[f] = true
+    pcall(f.SetMovable, f, true)
+    pcall(f.SetClampedToScreen, f, true)
+    pcall(f.RegisterForDrag, f, "LeftButton")
+    f:HookScript("OnDragStart", function(self)
+        if IsDeath(self) then pcall(self.StartMoving, self) end
+    end)
+    f:HookScript("OnDragStop", function(self)
+        pcall(self.StopMovingOrSizing, self)
+        if not IsDeath(self) or not ns.db then return end
+        local x, y = self:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        local sc = (self:GetEffectiveScale() or 1) / math.max(0.01, UIParent:GetEffectiveScale() or 1)
+        if x and ux then ns.db.deathPopup = { point = "CENTER", x = x * sc - ux, y = y * sc - uy } end
+        PlaceDeath(self)
+    end)
+    f:HookScript("OnMouseUp", function(self, button)
+        if button == "RightButton" and IsShiftKeyDown() and IsDeath(self) and ns.db and ns.db.deathPopup then
+            ns.db.deathPopup = nil
+            if type(StaticPopup_SetUpPosition) == "function" then pcall(StaticPopup_SetUpPosition, self) end
+        end
+    end)
+    -- the game moves its popups again when another one opens or closes
+    f:HookScript("OnShow", function(self) After(0, function() pcall(PlaceDeath, self) end) end)
+end
+local function DeathPopups()
+    for i = 1, 4 do
+        local f = rawget(_G, "StaticPopup" .. i)
+        if f then
+            pcall(PrepareDeath, f)
+            if f:IsShown() then pcall(PlaceDeath, f) end
+        end
+    end
 end
 function ns.Auto_Init()
     if not ns.CreateBlock or feed then return end
@@ -594,6 +725,7 @@ function ns.Auto_Init()
     junk.title:SetTextColor(0.95, 0.85, 0.55)
     junk.title:SetText(T("Junk items"))
     ns.SetContent(junk, false)
+    if ns.Gold_Init then pcall(ns.Gold_Init) end
     fps = ns.CreateBlock("fps", "Frame rate", false)
     fps.autoSize = true
     fps:SetSize(80, 16)
@@ -603,20 +735,31 @@ function ns.Auto_Init()
     fps.text:SetTextColor(0.85, 0.85, 0.8)
     ns.SetContent(fps, false)
     if hooksecurefunc and StaticPopup_Show then
-        hooksecurefunc("StaticPopup_Show", function(which) if ns.db then After(0, function() pcall(FillDelete, which) end) end end)
+        hooksecurefunc("StaticPopup_Show", function(which)
+            if ns.db then After(0, function() pcall(FillDelete, which) end) end
+            if DEATH_WHICH[which or ""] then After(0, function() pcall(DeathPopups) end) end
+        end)
+        if type(StaticPopup_SetUpPosition) == "function" then
+            hooksecurefunc("StaticPopup_SetUpPosition", function(f) After(0, function() pcall(PlaceDeath, f) end) end)
+        end
+        pcall(DeathPopups)
     end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "CHAT_MSG_LOOT", "CHAT_MSG_COMBAT_FACTION_CHANGE", "CHAT_MSG_SKILL", "PLAYER_MONEY",
         "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW",
         "AUCTION_HOUSE_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "LOOT_READY", "GOSSIP_SHOW", "CINEMATIC_START", "PLAY_MOVIE",
         "TRAINER_SHOW", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "COMPANION_UPDATE", "PLAYER_ENTERING_WORLD",
-        "PLAYER_UNGHOST", "PLAYER_ALIVE", "ZONE_CHANGED_NEW_AREA", "PLAYER_CONTROL_GAINED" }) do
+        "PLAYER_UNGHOST", "PLAYER_ALIVE", "ZONE_CHANGED_NEW_AREA", "PLAYER_CONTROL_GAINED", "LOOT_OPENED", "LOOT_SLOT_CLEARED",
+        "LOOT_CLOSED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", function(_, event, a1)
         if not ns.db then return end
         local c = C()
         if event == "CHAT_MSG_LOOT" then pcall(OnLootMsg, a1)
+        elseif event == "LOOT_OPENED" then pcall(OnLootOpened)
+        elseif event == "LOOT_SLOT_CLEARED" then pcall(OnLootSlotCleared, a1)
+        elseif event == "LOOT_CLOSED" then wipe(lootSlots)
         elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then pcall(OnRep, a1)
         elseif event == "CHAT_MSG_SKILL" then pcall(OnSkill, a1)
         elseif event == "PLAYER_MONEY" then pcall(OnMoney)
@@ -636,7 +779,10 @@ function ns.Auto_Init()
         elseif event == "AUCTION_HOUSE_CLOSED" then After(1, function() busyAt.ah = false end)
         elseif event == "BANKFRAME_OPENED" then busyAt.bank = true
         elseif event == "BANKFRAME_CLOSED" then After(1, function() busyAt.bank = false end)
-        elseif event == "LOOT_READY" then pcall(QuickLoot)
+        elseif event == "LOOT_READY" then
+            -- the loot window's items are noted before anything takes them (quick loot here or another addon)
+            pcall(OnLootOpened)
+            pcall(QuickLoot)
         elseif event == "GOSSIP_SHOW" then pcall(OneGossip)
         elseif event == "CINEMATIC_START" then pcall(SkipCinematic)
         elseif event == "PLAY_MOVIE" then pcall(SkipMovie, a1)

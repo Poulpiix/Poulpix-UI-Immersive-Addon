@@ -2,6 +2,7 @@
 local addonName, ns = ...
 local T = function(k) return ns.T(k) end
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+local CIRCLE = "Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Markers\\circle.tga"
 local function C() return (ns.db and ns.db.travel) or {} end
 local function IsSecret(v) return type(issecretvalue) == "function" and issecretvalue(v) == true end
 local function Num(v) return type(v) == "number" and not IsSecret(v) end
@@ -48,49 +49,248 @@ local function Speed()
     if Num(s.v) and s.v > 5 then return s.v end
     return DEFAULT_SPEED
 end
-local function OnTakeTaxi(slot)
-    if not ns.db or not C().flight then return end
+-- along the real path of the taxi (ns.TaxiPathLength): the taxi speed, about 430 % of the run speed, then learnt
+local PATH_SPEED = 30.2
+local function PathSpeed()
+    local s = Root("flightPathSpeed")
+    if Num(s.v) and s.v > 10 and s.v < 60 then return s.v end
+    return PATH_SPEED
+end
+-- taxi node ID of each slot of the open flight map
+local function NodeIDs(mapID)
+    local ids = {}
+    local api = C_TaxiMap and C_TaxiMap.GetAllTaxiNodes
+    if type(api) ~= "function" or not Num(mapID) then return ids end
+    local ok, list = pcall(api, mapID)
+    if not ok or type(list) ~= "table" then return ids end
+    for _, n in ipairs(list) do
+        if type(n) == "table" and Num(n.slotIndex) and Num(n.nodeID) then ids[n.slotIndex] = n.nodeID end
+    end
+    return ids
+end
+-- "Crossroads, The Barrens" -> "Crossroads", "The Barrens"
+local function SplitName(full)
+    if type(full) ~= "string" then return "?", nil end
+    local n, z = full:match("^(.-),%s*([^,]+)$")
+    if n and n ~= "" then return n, z end
+    return full, nil
+end
+-- the route through every stop of the flight, with the distance of each leg (world yards when the
+-- map gives them, map units otherwise: only the shares matter then)
+local function Route(slot)
     local cur
     local n = P(NumTaxiNodes) or 0
     for i = 1, n do
         if P(TaxiNodeGetType, i) == "CURRENT" then cur = i break end
     end
-    if not cur then return end
-    local fromName, fx, fy = NodeInfo(cur)
-    local toName, tx, ty = NodeInfo(slot)
-    if not (fromName and toName) then return end
-    local dist
-    local mapID = P(GetTaxiMapID)
-    if Num(mapID) and Num(fx) and Num(tx) then
-        local c1, x1, y1 = WorldPos(mapID, fx, fy)
-        local c2, x2, y2 = WorldPos(mapID, tx, ty)
-        if c1 and c2 and c1 == c2 then dist = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) end
+    if not cur then return nil end
+    local slots = { cur }
+    local hops = P(GetNumRoutes, slot)
+    if Num(hops) and hops > 0 and TaxiGetNodeSlot then
+        for h = 1, hops do
+            local dst = P(TaxiGetNodeSlot, slot, h, false)
+            if Num(dst) then slots[#slots + 1] = dst end
+        end
     end
+    if slots[#slots] ~= slot then slots[#slots + 1] = slot end
+    local mapID = P(GetTaxiMapID)
+    local stops, total, world = {}, 0, true
+    for i, sl in ipairs(slots) do
+        local full, x, y = NodeInfo(sl)
+        local name, zone = SplitName(full)
+        local st = { name = name, zone = zone, full = full, x = x, y = y }
+        if Num(mapID) and Num(x) and Num(y) then
+            local c, wx, wy = WorldPos(mapID, x, y)
+            if c then st.c, st.wx, st.wy = c, wx, wy end
+        end
+        if not st.wx then world = false end
+        stops[i] = st
+    end
+    for i = 2, #stops do
+        local a, b = stops[i - 1], stops[i]
+        local d = 0
+        if world and a.c == b.c then d = math.sqrt((b.wx - a.wx) ^ 2 + (b.wy - a.wy) ^ 2)
+        elseif Num(a.x) and Num(b.x) then d = math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2) * 1000; world = false end
+        total = total + d
+        b.at = total
+    end
+    stops[1].at = 0
+    -- the length of each leg along the path the taxi really flies, when every leg is known
+    local data, ids = ns.TaxiPathLength, NodeIDs(mapID)
+    local legs, path = {}, type(data) == "table"
+    for i = 2, #slots do
+        local a, b = ids[slots[i - 1]], ids[slots[i]]
+        local l = path and a and b and data[a .. ">" .. b]
+        if Num(l) then legs[i] = l else path = false end
+    end
+    if path then
+        total = 0
+        for i = 2, #stops do
+            total = total + legs[i]
+            stops[i].at = total
+        end
+    end
+    for _, st in ipairs(stops) do st.share = total > 0 and (st.at / total) or 0 end
+    if path then return stops, total, true end
+    return stops, world and total or nil, false
+end
+local function OnTakeTaxi(slot)
+    if not ns.db or not C().flight then return end
+    local stops, dist, path = Route(slot)
+    if not stops or #stops < 2 then return end
+    local fromName, toName = stops[1].full, stops[#stops].full
+    if not (fromName and toName) then return end
     local key = fromName .. " > " .. toName
     local known = Root("flights")[key]
-    pending = { from = fromName, to = toName, key = key, dist = dist, known = Num(known) and known or nil, at = GetTime() }
+    pending = { from = fromName, to = toName, key = key, dist = dist, path = path, stops = stops, known = Num(known) and known or nil, at = GetTime() }
+end
+-- the flight in progress is kept in the saved variables: after a /reload in the air it comes back
+local function Who()
+    local n, r = P(UnitName, "player"), P(GetRealmName)
+    return tostring(n or "?") .. "-" .. tostring(r or "?")
+end
+local function Clock() return (type(time) == "function" and time()) or 0 end
+local function SaveTrip()
+    if not ns.root then return end
+    if not trip then ns.root.flightNow = nil return end
+    ns.root.flightNow = { who = Who(), at = Clock() - (GetTime() - trip.start), key = trip.key, from = trip.from, to = trip.to,
+        dist = trip.dist, path = trip.path, known = trip.known, eta = trip.eta, landAt = trip.landAt, stops = trip.stops }
+end
+local function RestoreTrip()
+    local f = ns.root and ns.root.flightNow
+    if type(f) ~= "table" or f.who ~= Who() or not Num(f.at) then return false end
+    local ago = Clock() - f.at
+    -- a saved flight that should be over long ago (crash, disconnect) is not taken back
+    if ago < 0 or ago > math.max(600, (Num(f.eta) and f.eta or 0) * 2 + 120) then ns.root.flightNow = nil return false end
+    trip = { key = f.key, from = f.from, to = f.to, dist = f.dist, path = f.path, known = f.known, eta = f.eta,
+        landAt = f.landAt, stops = f.stops, start = GetTime() - ago }
+    return true
 end
 local function StartTrip()
-    if not pending or GetTime() - pending.at > 20 then pending = nil return end
+    if not pending or GetTime() - pending.at > 20 then
+        pending = nil
+        RestoreTrip()
+        return
+    end
     trip = pending
     pending = nil
     trip.start = GetTime()
-    trip.eta = trip.known or (trip.dist and trip.dist / Speed()) or nil
+    trip.eta = trip.known or (trip.dist and trip.dist / (trip.path and PathSpeed() or Speed())) or nil
+    SaveTrip()
 end
 local function EndTrip()
     if not trip then return end
     local took = GetTime() - trip.start
-    if took > 8 and (not trip.eta or took > trip.eta * 0.5) then
+    -- landed early: the time of the full route is not learnt, the speed is (distance to that stop)
+    local dist = trip.dist
+    if trip.landAt and trip.stops and trip.stops[trip.landAt] and dist then dist = trip.stops[trip.landAt].at end
+    if took > 8 and not trip.landAt and (not trip.eta or took > trip.eta * 0.5) then
         Root("flights")[trip.key] = math.floor(took + 0.5)
-        if trip.dist and trip.dist > 50 then
-            local s = Root("flightSpeed")
-            local v = trip.dist / took
-            s.v = (Num(s.v) and s.n and s.n > 0) and ((s.v * math.min(s.n, 9) + v) / (math.min(s.n, 9) + 1)) or v
-            s.n = (s.n or 0) + 1
-        end
+    end
+    if took > 8 and dist and dist > 50 then
+        local s = Root(trip.path and "flightPathSpeed" or "flightSpeed")
+        local v = dist / took
+        s.v = (Num(s.v) and s.n and s.n > 0) and ((s.v * math.min(s.n, 9) + v) / (math.min(s.n, 9) + 1)) or v
+        s.n = (s.n or 0) + 1
     end
     trip = nil
+    SaveTrip()
 end
+
+-- display: a line from the start to the end, a dot on each stop (at its share of the distance), the
+-- names above, the time each one is reached below, a diamond moving with the flight and the time spent
+local pool = {}
+local function Stop(i)
+    local p = pool[i]
+    if p then return p end
+    p = CreateFrame("Button", nil, flight)
+    p:SetSize(22, 22)
+    p.ring = p:CreateTexture(nil, "ARTWORK", nil, 1)
+    p.ring:SetTexture(CIRCLE)
+    p.ring:SetSize(12, 12)
+    p.ring:SetPoint("CENTER")
+    p.dot = p:CreateTexture(nil, "ARTWORK", nil, 2)
+    p.dot:SetTexture(CIRCLE)
+    p.dot:SetSize(8, 8)
+    p.dot:SetPoint("CENTER")
+    p.glow = p:CreateTexture(nil, "ARTWORK", nil, 0)
+    p.glow:SetTexture(CIRCLE)
+    p.glow:SetSize(22, 22)
+    p.glow:SetPoint("CENTER")
+    p.name = ns.MakeText(ns.TextLayer(flight), 12, "CENTER")
+    ns.SetFont(p.name, 12, "OUTLINE")
+    p.name:SetWordWrap(false)
+    p.zone = ns.MakeText(ns.TextLayer(flight), 10, "CENTER")
+    ns.SetFont(p.zone, 10, "OUTLINE")
+    p.zone:SetTextColor(0.62, 0.62, 0.58)
+    p.zone:SetWordWrap(false)
+    p.time = ns.MakeText(ns.TextLayer(flight), 11, "CENTER")
+    ns.SetFont(p.time, 11, "OUTLINE")
+    p.time:SetTextColor(0.75, 0.75, 0.7)
+    p:SetScript("OnEnter", function(self)
+        if not ns.ShowTip then return end
+        local lines = { { self.full or "?", 0.95, 0.88, 0.65, 12 } }
+        if self.next and not self.landing then
+            lines[#lines + 1] = { T("Click: land at this stop instead"), 0.6, 0.95, 0.6, 11 }
+        elseif self.landing then
+            lines[#lines + 1] = { T("You land here."), 0.6, 0.95, 0.6, 11 }
+        elseif self.middle then
+            lines[#lines + 1] = { T("The game only lets you land at the next stop."), 0.7, 0.7, 0.66, 11 }
+        end
+        ns.ShowTip(self, lines)
+    end)
+    p:SetScript("OnLeave", function() if ns.HideTip then ns.HideTip() end end)
+    p:SetScript("OnClick", function(self)
+        if not (self.next and trip and not trip.landAt) then return end
+        local f = rawget(_G, "TaxiRequestEarlyLanding")
+        if type(f) == "function" and pcall(f) then
+            trip.landAt = self.index
+            self.landing, self.next = true, false
+            SaveTrip()
+            if ns.Print then ns.Print(string.format(T("Landing at %s."), self.short or "?")) end
+        elseif ns.Print then
+            ns.Print(T("The game did not allow landing early here."))
+        end
+        if ns.HideTip then ns.HideTip() end
+    end)
+    pool[i] = p
+    return p
+end
+local function Marker()
+    local had = rawget(flight, "marker")
+    if had then return had end
+    local m = CreateFrame("Frame", nil, flight)
+    m:SetSize(20, 20)
+    m:SetFrameLevel(flight:GetFrameLevel() + 6)
+    m.edge = m:CreateTexture(nil, "ARTWORK", nil, 1)
+    m.edge:SetTexture(WHITE)
+    m.edge:SetSize(15, 15)
+    m.edge:SetPoint("CENTER")
+    pcall(m.edge.SetRotation, m.edge, math.rad(45))
+    m.fill = m:CreateTexture(nil, "ARTWORK", nil, 2)
+    m.fill:SetTexture(WHITE)
+    m.fill:SetSize(11, 11)
+    m.fill:SetPoint("CENTER")
+    pcall(m.fill.SetRotation, m.fill, math.rad(45))
+    m.core = m:CreateTexture(nil, "ARTWORK", nil, 3)
+    m.core:SetTexture(WHITE)
+    m.core:SetSize(4, 4)
+    m.core:SetPoint("CENTER")
+    pcall(m.core.SetRotation, m.core, math.rad(45))
+    m.time = ns.MakeText(ns.TextLayer(flight), 12, "CENTER")
+    ns.SetFont(m.time, 12, "OUTLINE")
+    m.time:SetTextColor(0.95, 0.88, 0.65)
+    flight.marker = m
+    return m
+end
+local function Accent()
+    if ns.MenuAccent then
+        local r, g, b = ns.MenuAccent()
+        if Num(r) then return r, g, b end
+    end
+    return 0.95, 0.8, 0.35
+end
+local TRACK_Y, PAD_X = -30, 170
 local function UpdateFlight()
     if not flight then return end
     local c = C()
@@ -102,37 +302,132 @@ local function UpdateFlight()
     local t = trip
     if not t and ns.Preview() then
         local now = GetTime()
-        t = { from = "Stormwind", to = "Lakeshire", eta = 95, known = 95, start = now - (now % 95) }
+        t = { eta = 292, known = 292, start = now - (now % 292),
+            stops = { { name = T("Crossroads"), zone = T("The Barrens"), share = 0 },
+                { name = T("Sun Rock Retreat"), zone = T("Stonetalon Mountains"), share = 0.507 },
+                { name = T("Shadowprey Village"), zone = T("Desolace"), share = 1 } } }
     end
     local d = ns.db.blocks.flight
-    local w = d.width or 260
-    flight:SetSize(w, 30)
+    local w = math.max(300, d.width or 900)
+    -- at its place at the bottom of the screen, the line sits in the middle of the black band of the
+    -- flight camera (the block grows up to there; elsewhere it keeps its size)
+    local hgt, TRACK_Y = 62, -30
+    if d.point == "BOTTOM" and ns.Camera_Band then
+        local band, edge = ns.Camera_Band()
+        local mid = (band + edge * 0.5) / 2 - (d.y or 0)
+        if band > 0 and mid > 31 then hgt, TRACK_Y = math.floor(mid * 2 + 0.5), -math.floor(mid + 0.5) end
+    end
+    flight:SetSize(w, hgt)
+    local function HideAll()
+        for _, p in ipairs(pool) do p:Hide(); p.name:Hide(); p.zone:Hide(); p.time:Hide() end
+        local mk = rawget(flight, "marker")
+        if mk then mk:Hide(); mk.time:Hide() end
+        flight.track:Hide(); flight.done:Hide()
+    end
     if not t then
-        flight.route:Hide(); flight.left:Hide(); flight.bar.frame:Hide()
+        HideAll()
         ns.SetContent(flight, false)
         return
     end
-    local now = GetTime()
-    flight.route:SetText(t.from .. "  >  " .. t.to)
-    flight.route:Show()
-    flight.bar:Layout(w, c.flightBarH or 4)
-    local br, bg, bb, ba = ns.Col("healthBg")
-    local r, g, b = ns.Col("waypoint")
-    if t.eta and t.eta > 0 then
-        local el = now - t.start
-        flight.bar:Set(math.min(el, t.eta), t.eta, r, g, b, 1, br, bg, bb, ba)
-        local left = t.eta - el
-        if left >= 0 then
-            flight.left:SetText((t.known and "" or "~") .. FormatTime(left))
-        else
-            flight.left:SetText("+" .. FormatTime(-left))
-        end
-    else
-        flight.bar:Set(0, 1, r, g, b, 1, br, bg, bb, ba)
-        flight.left:SetText(FormatTime(now - t.start))
+    local stops = t.stops
+    if not stops then
+        local a, z1 = SplitName(t.from)
+        local b, z2 = SplitName(t.to)
+        stops = { { name = a, zone = z1, share = 0 }, { name = b, zone = z2, share = 1 } }
+        t.stops = stops
     end
-    flight.left:Show()
-    flight.bar.frame:Show()
+    local ar, ag, ab = Accent()
+    local now = GetTime()
+    local el = now - (t.start or now)
+    local frac = (t.eta and t.eta > 0) and math.min(1, el / t.eta) or 0
+    local x0, x1 = PAD_X, w - PAD_X
+    local span = x1 - x0
+    -- the line: travelled part in the accent, the rest dim
+    flight.track:ClearAllPoints()
+    flight.track:SetPoint("LEFT", flight, "TOPLEFT", x0, TRACK_Y)
+    flight.track:SetWidth(span)
+    flight.track:SetVertexColor(1, 1, 1, 0.22)
+    flight.track:Show()
+    flight.done:ClearAllPoints()
+    flight.done:SetPoint("LEFT", flight, "TOPLEFT", x0, TRACK_Y)
+    flight.done:SetWidth(math.max(0.01, span * frac))
+    flight.done:SetVertexColor(ar, ag, ab, 0.9)
+    flight.done:Show()
+    -- the next stop not reached yet (the only one the game lets you land at)
+    local nextIdx
+    for i = 2, #stops - 1 do
+        if (stops[i].share or 0) > frac + 0.005 then nextIdx = i break end
+    end
+    for i, st in ipairs(stops) do
+        local p = Stop(i)
+        local x = x0 + span * (st.share or 0)
+        local first, last = i == 1, i == #stops
+        p:ClearAllPoints()
+        p:SetPoint("CENTER", flight, "TOPLEFT", x, TRACK_Y)
+        p.index, p.full, p.short = i, st.full or st.name, st.name
+        p.middle = not first and not last
+        p.next = (i == nextIdx) and not t.landAt and onTaxi
+        p.landing = t.landAt == i
+        local reached = (st.share or 0) <= frac + 0.001
+        p.ring:SetVertexColor(0, 0, 0, 0.85)
+        if p.landing then p.dot:SetVertexColor(0.45, 0.95, 0.5, 1)
+        elseif reached then p.dot:SetVertexColor(ar, ag, ab, 1)
+        else p.dot:SetVertexColor(0.55, 0.55, 0.52, 1) end
+        p.glow:SetVertexColor(ar, ag, ab, p.next and 0.35 or 0)
+        p:EnableMouse(p.middle or first or last)
+        p:Show()
+        -- name and zone: the ends outside the line (start on the left, end on the right), the stops above
+        p.name:ClearAllPoints(); p.zone:ClearAllPoints()
+        if first or last then
+            p.name:SetText((st.name or "?"):upper())
+            p.name:SetTextColor(ar, ag, ab)
+            p.name:SetWidth(PAD_X - 16)
+            if first then
+                p.name:SetPoint("BOTTOMRIGHT", flight, "TOPLEFT", x - 14, TRACK_Y + 1)
+                p.name:SetJustifyH("RIGHT")
+                p.zone:SetPoint("TOPRIGHT", flight, "TOPLEFT", x - 14, TRACK_Y - 2)
+                p.zone:SetJustifyH("RIGHT")
+            else
+                p.name:SetPoint("BOTTOMLEFT", flight, "TOPLEFT", x + 14, TRACK_Y + 1)
+                p.name:SetJustifyH("LEFT")
+                p.zone:SetPoint("TOPLEFT", flight, "TOPLEFT", x + 14, TRACK_Y - 2)
+                p.zone:SetJustifyH("LEFT")
+            end
+            p.zone:SetWidth(PAD_X - 16)
+            p.zone:SetText(st.zone or "")
+            p.zone:Show()
+        else
+            p.name:SetText(st.name or "?")
+            p.name:SetTextColor(p.landing and 0.6 or 0.78, p.landing and 0.95 or 0.78, p.landing and 0.6 or 0.74)
+            p.name:SetWidth(160)
+            p.name:SetJustifyH("CENTER")
+            p.name:SetPoint("BOTTOM", flight, "TOPLEFT", x, TRACK_Y + 10)
+            p.zone:Hide()
+        end
+        p.name:Show()
+        -- time the stop is reached, counted from the start (the start has none)
+        if not first and t.eta and t.eta > 0 then
+            p.time:ClearAllPoints()
+            p.time:SetPoint("TOP", flight, "TOPLEFT", x, TRACK_Y - (last and 16 or 12))
+            p.time:SetText((t.known and "" or "~") .. FormatTime(t.eta * (st.share or 0)))
+            p.time:Show()
+        else
+            p.time:Hide()
+        end
+    end
+    for i = #stops + 1, #pool do local p = pool[i]; p:Hide(); p.name:Hide(); p.zone:Hide(); p.time:Hide() end
+    -- the diamond and the time spent
+    local m = Marker()
+    m:ClearAllPoints()
+    m:SetPoint("CENTER", flight, "TOPLEFT", x0 + span * frac, TRACK_Y)
+    m.edge:SetVertexColor(ar, ag, ab, 1)
+    m.fill:SetVertexColor(0.08, 0.08, 0.1, 1)
+    m.core:SetVertexColor(ar, ag, ab, 1)
+    m:Show()
+    m.time:ClearAllPoints()
+    m.time:SetPoint("TOP", flight, "TOPLEFT", x0 + span * frac, TRACK_Y - 12)
+    m.time:SetText(FormatTime(el))
+    m.time:Show()
     ns.SetContent(flight, true)
 end
 local ZONE_LEVELS = {
@@ -412,20 +707,33 @@ function ns.Travel_Init()
     if not ns.db.travel then ns.db.travel = {} end
     if ns.root then ns.root.explored = nil end
     if ns.db.travel then ns.db.travel.revealAlts = nil end
+    -- the dungeon entrances on the map were taken out of the options: always off. The other map options are on
+    -- by default now: once, a profile still at the old default (off) turns them on.
+    ns.db.travel.dungeonPins = false
+    if not ns.db.travel.mapOnDefault1 then
+        local t = ns.db.travel
+        t.mapOnDefault1 = true
+        t.zoneLevels, t.flightPins, t.mapFade, t.behindMap = true, true, true, true
+    end
+    -- the flight now sits at the bottom of the screen, over the black band of the flight camera
+    -- (once for the profiles made before)
+    local tr = ns.db.travel
+    if not tr.flightBottom then
+        tr.flightBottom = true
+        local b = ns.db.blocks.flight
+        if b then b.point, b.x, b.y, b.width, b.height = "BOTTOM", 0, 6, 900, 62 end
+    end
     flight = ns.CreateBlock("flight", "Flight timer", false, UIParent)
     flight.autoSize = true
-    flight:SetSize(260, 30)
-    flight.route = ns.MakeText(ns.TextLayer(flight), 12, "CENTER")
-    ns.SetFont(flight.route, 12, "OUTLINE")
-    flight.route:SetPoint("TOP", flight, "TOP", 0, 0)
-    flight.route:SetTextColor(0.95, 0.88, 0.65)
-    flight.bar = ns.MakeBar(flight, false)
-    flight.bar:SetShape("flat")
-    flight.bar.frame:ClearAllPoints()
-    flight.bar.frame:SetPoint("BOTTOMLEFT", flight, "BOTTOMLEFT", 0, 0)
-    flight.left = ns.MakeText(ns.TextLayer(flight), 11, "RIGHT")
-    ns.SetFont(flight.left, 11, "OUTLINE")
-    flight.left:SetPoint("BOTTOMRIGHT", flight.bar.frame, "TOPRIGHT", 0, 2)
+    flight:SetSize(900, 62)
+    -- above the black bands of the cinematic camera
+    flight:SetFrameStrata("MEDIUM")
+    flight.track = flight:CreateTexture(nil, "ARTWORK")
+    flight.track:SetTexture(WHITE)
+    flight.track:SetHeight(2)
+    flight.done = flight:CreateTexture(nil, "ARTWORK", nil, 1)
+    flight.done:SetTexture(WHITE)
+    flight.done:SetHeight(2)
     ns.SetContent(flight, false)
     if hooksecurefunc and TakeTaxiNode then
         hooksecurefunc("TakeTaxiNode", function(slot) pcall(OnTakeTaxi, slot) end)

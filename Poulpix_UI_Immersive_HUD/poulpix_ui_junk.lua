@@ -229,6 +229,8 @@ seller:SetScript("OnUpdate", function(self, dt)
     if s.wait > 0 then return end
     s.wait = 0.2
     if not MerchantOpen() or InCombatLockdown() then EndSale() return end
+    -- waits while something is on the cursor: selling would drop it
+    if (CursorHasItem and P(CursorHasItem)) or (GetCursorInfo and P(GetCursorInfo) ~= nil) then return end
     local e = table.remove(s.queue, 1)
     if not e or (s.limit and s.sold >= s.limit) then EndSale() return end
     local now = J.Check(e.bag, e.slot)

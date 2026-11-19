@@ -186,19 +186,26 @@ local function SegButton(i)
     b = CreateFrame("Button", nil, dataBar)
     b.text = Outline(ns.MakeText(b, 11, "CENTER"), 11)
     b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
-    b:RegisterForClicks("LeftButtonUp")
-    b:SetScript("OnClick", function(self)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
         local sg = rawget(self, "seg")
+        -- the gold: Shift + right click resets the gold counter
+        if sg and sg[1] == "gold" and ns.Gold_Click and ns.Gold_Click(button) then return end
+        if button ~= "LeftButton" then return end
         if sg and sg[5] and not InCombatLockdown() then sg[5]() end
     end)
     b:SetScript("OnEnter", function(self)
         local s = rawget(self, "seg")
+        if s and s[1] == "gold" and ns.Gold_ShowTip then pcall(ns.Gold_ShowTip, self) return end
         if not s or not ns.ShowTip then return end
         local lines = s[4] and s[4]()
         if not lines then lines = { { self.text:GetText() or "", 1, 1, 1, 12 } } end
         ns.ShowTip(self, lines)
     end)
-    b:SetScript("OnLeave", function() if ns.HideTip then ns.HideTip() end end)
+    b:SetScript("OnLeave", function()
+        if ns.HideTip then ns.HideTip() end
+        if ns.Gold_HideTip then ns.Gold_HideTip() end
+    end)
     dataBar.segs[i] = b
     return b
 end

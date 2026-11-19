@@ -1607,3 +1607,49 @@ do
         A(lang, t)
     end
 end
+do
+    local KEYS = { "Group finder eye", "Put the eye back on the minimap", "Queue eye drag note" }
+    A("enUS", { ["Queue eye drag note"] = "Unlock the HUD to drag the eye anywhere, on or off the minimap; the corner and offsets above place it while it is on the minimap." })
+    local T = {
+        frFR = { "Œil de la recherche de groupe", "Remettre l'œil sur la minicarte", "Déverrouille le HUD pour faire glisser l'œil où tu veux, sur la minicarte ou ailleurs ; le coin et les décalages ci-dessus le placent tant qu'il est sur la minicarte." },
+        deDE = { "Auge der Gruppensuche", "Auge zurück auf die Minikarte", "Entsperre das HUD, um das Auge beliebig zu ziehen, auf der Minikarte oder woanders; Ecke und Versatz oben platzieren es, solange es auf der Minikarte ist." },
+        esES = { "Ojo del buscador de grupo", "Devolver el ojo al minimapa", "Desbloquea el HUD para arrastrar el ojo donde quieras, en el minimapa o fuera; la esquina y los desplazamientos de arriba lo colocan mientras está en el minimapa." },
+        zhCN = { "队伍查找器之眼", "将眼睛放回小地图", "解锁 HUD 即可把眼睛拖到任意位置（小地图上或其他地方）；在小地图上时由上方的角落和偏移决定位置。" },
+        koKR = { "파티 찾기 눈", "눈을 미니맵으로 되돌리기", "HUD 잠금을 풀면 눈을 미니맵 위든 밖이든 원하는 곳으로 끌 수 있습니다. 미니맵 위에 있을 때는 위의 모서리와 오프셋으로 위치가 정해집니다." },
+        ruRU = { "Глаз поиска группы", "Вернуть глаз на миникарту", "Разблокируй HUD, чтобы перетащить глаз куда угодно, на миникарту или в другое место; угол и смещения выше задают его место, пока он на миникарте." },
+        jaJP = { "パーティー検索の目", "目をミニマップに戻す", "HUDのロックを解除すると、目をミニマップ上でも外でも好きな場所にドラッグできます。ミニマップ上にある間は上の角とオフセットで位置が決まります。" },
+        arAR = { "عين البحث عن مجموعة", "إعادة العين إلى الخريطة المصغرة", "افتح قفل الواجهة لسحب العين إلى أي مكان، على الخريطة المصغرة أو خارجها؛ الزاوية والإزاحات أعلاه تحدد مكانها ما دامت على الخريطة المصغرة." },
+    }
+    for lang, list in pairs(T) do
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+end
+do
+    local KEYS = { "Camera distance", "Set the camera's max distance at every load", "Max camera distance", "Max camera distance note" }
+    local T = {
+        enUS = { nil, nil, nil, "How far the camera can zoom out, set again at every login and /reload. The slider goes up to the limit allowed by the game (1 = the game's normal distance)." },
+        frFR = { "Distance de la caméra", "Régler la distance max de la caméra à chaque chargement", "Distance max de la caméra", "Jusqu'où la caméra peut reculer, remis à chaque connexion et à chaque /reload. Le curseur va jusqu'à la limite permise par le jeu (1 = la distance normale du jeu)." },
+        deDE = { "Kameraabstand", "Maximalen Kameraabstand bei jedem Laden setzen", "Max. Kameraabstand", "Wie weit die Kamera herauszoomen kann, bei jedem Einloggen und /reload neu gesetzt. Der Regler geht bis zur vom Spiel erlaubten Grenze (1 = normaler Abstand des Spiels)." },
+        esES = { "Distancia de la cámara", "Fijar la distancia máx. de la cámara en cada carga", "Distancia máx. de la cámara", "Hasta dónde puede alejarse la cámara, aplicado en cada conexión y cada /reload. El control llega al límite que permite el juego (1 = la distancia normal del juego)." },
+        zhCN = { "镜头距离", "每次载入时设置镜头最大距离", "镜头最大距离", "镜头可以拉远的距离，每次登录和 /reload 时重新设置。滑块最高到游戏允许的上限（1 = 游戏的正常距离）。" },
+        koKR = { "카메라 거리", "불러올 때마다 카메라 최대 거리 설정", "카메라 최대 거리", "카메라를 얼마나 멀리 뺄 수 있는지, 접속과 /reload 때마다 다시 적용됩니다. 슬라이더는 게임이 허용하는 한계까지 갑니다 (1 = 게임의 기본 거리)." },
+        ruRU = { "Дистанция камеры", "Задавать макс. дистанцию камеры при каждой загрузке", "Макс. дистанция камеры", "Насколько далеко может отъехать камера, задаётся заново при каждом входе и /reload. Ползунок доходит до предела, разрешённого игрой (1 = обычная дистанция игры)." },
+        jaJP = { "カメラの距離", "読み込みごとにカメラの最大距離を設定", "カメラの最大距離", "カメラをどこまで引けるか。ログインと /reload のたびに再設定されます。スライダーはゲームが許す上限まで（1 = ゲームの通常の距離）。" },
+        arAR = { "مسافة الكاميرا", "ضبط أقصى مسافة للكاميرا عند كل تحميل", "أقصى مسافة للكاميرا", "إلى أي حد يمكن أن تبتعد الكاميرا، يُعاد ضبطها عند كل دخول وكل /reload. يصل المؤشر إلى الحد الذي تسمح به اللعبة (1 = المسافة العادية للعبة)." },
+    }
+    for lang, list in pairs(T) do
+        local t = {}
+        for i, k in ipairs(KEYS) do if list[i] then t[k] = list[i] end end
+        A(lang, t)
+    end
+end
+A("frFR", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "Minicarte dézoomée au maximum à la connexion (molette pour zoomer)" })
+A("deDE", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "Minikarte beim Einloggen ganz herausgezoomt (Mausrad zum Zoomen)" })
+A("esES", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "Minimapa sin zoom al conectarse (rueda del ratón para acercar)" })
+A("zhCN", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "登录时小地图缩到最远（用鼠标滚轮缩放）" })
+A("koKR", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "접속 시 미니맵 최대 축소 (마우스 휠로 확대/축소)" })
+A("ruRU", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "Миникарта максимально отдалена при входе (колесо мыши для масштаба)" })
+A("jaJP", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "ログイン時にミニマップを最大まで縮小（マウスホイールでズーム）" })
+A("arAR", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "الخريطة المصغّرة بأقصى ابتعاد عند الدخول (عجلة الفأرة للتكبير)" })

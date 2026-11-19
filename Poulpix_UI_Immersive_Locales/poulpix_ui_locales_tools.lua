@@ -250,3 +250,196 @@ do
         A(lang, t)
     end
 end
+
+do
+    local KEYS = { "Level %d!", "New spells", "Talent points", "Level up", "Level up window in the addon's style (in place of the game's)", "Shown for", "Show it (test)", "Level up note" }
+    ns.AddTranslations("enUS", { ["Level up note"] = "When you gain a level: \"Level N!\", what it gave you (health, mana, strength, agility, stamina, intellect, spirit, talent points: only what grew, so it follows your class) and the spells of the new level, new ones and new ranks (mouse over one for its tooltip). A click closes it. The spells come from the game, or from your class trainer once you have opened it. /ih level N shows the window of level N." })
+    local L = {
+        frFR = { "Niveau %d !", "Nouvelles compétences", "Points de talent", "Passage de niveau", "Fenêtre de passage de niveau au style de l'addon (à la place de celle du jeu)", "Affichée pendant", "L'afficher (test)", "Quand tu gagnes un niveau : « Niveau N ! », ce qu'il t'apporte (vie, mana, force, agilité, endurance, intelligence, esprit, points de talent : seulement ce qui augmente, donc selon ta classe) et les compétences du nouveau niveau, nouvelles et nouveaux rangs (survole-en une pour son infobulle). Un clic la ferme. Les compétences viennent du jeu, ou de ton maître de classe une fois que tu l'as ouvert. /ih level N affiche la fenêtre du niveau N." },
+        deDE = { "Stufe %d!", "Neue Fähigkeiten", "Talentpunkte", "Stufenaufstieg", "Stufenaufstiegsfenster im Stil des Addons (statt dem des Spiels)", "Angezeigt für", "Anzeigen (Test)", "Wenn du eine Stufe aufsteigst: „Stufe N!“, was sie dir bringt (Gesundheit, Mana, Stärke, Beweglichkeit, Ausdauer, Intelligenz, Willenskraft, Talentpunkte: nur was steigt, also je nach Klasse) und die Fähigkeiten der neuen Stufe, neue und neue Ränge (Maus darüber für den Tooltip). Ein Klick schließt es. /ih level zeigt es erneut." },
+        esES = { "¡Nivel %d!", "Nuevas habilidades", "Puntos de talento", "Subida de nivel", "Ventana de subida de nivel al estilo del addon (en lugar de la del juego)", "Mostrada durante", "Mostrarla (prueba)", "Cuando subes de nivel: «¡Nivel N!», lo que te da (salud, maná, fuerza, agilidad, aguante, intelecto, espíritu, puntos de talento: solo lo que sube, así que según tu clase) y las habilidades del nuevo nivel, nuevas y nuevos rangos (pasa el ratón para su descripción). Un clic la cierra. /ih level la vuelve a mostrar." },
+        zhCN = { "等级 %d！", "新技能", "天赋点数", "升级", "插件风格的升级窗口（替代游戏自带的）", "显示时长", "显示（测试）", "升级时显示：“等级 N！”，本级带来的提升（生命值、法力值、力量、敏捷、耐力、智力、精神、天赋点数：只显示增加的，因此随职业不同）以及新等级的技能，包括新技能和新等级（鼠标悬停查看提示）。点击即可关闭。/ih level 可再次显示。" },
+        koKR = { "레벨 %d!", "새 기술", "특성 점수", "레벨 업", "애드온 스타일의 레벨 업 창 (게임 창 대신)", "표시 시간", "표시 (테스트)", "레벨이 오르면: \"레벨 N!\", 얻은 것(생명력, 마나, 힘, 민첩성, 체력, 지능, 정신력, 특성 점수: 오른 것만, 그래서 직업에 따라 다름)과 새 레벨의 기술, 새 기술과 새 등급(마우스를 올리면 툴팁). 클릭하면 닫힙니다. /ih level 로 다시 표시합니다." },
+        ruRU = { "Уровень %d!", "Новые способности", "Очки талантов", "Повышение уровня", "Окно повышения уровня в стиле аддона (вместо игрового)", "Показывать", "Показать (тест)", "При получении уровня: «Уровень N!», что он дал (здоровье, мана, сила, ловкость, выносливость, интеллект, дух, очки талантов: только то, что выросло, то есть по классу) и способности нового уровня, новые и новые ранги (наведи мышь для подсказки). Щелчок закрывает. /ih level показывает снова." },
+        jaJP = { "レベル %d！", "新しいスキル", "タレントポイント", "レベルアップ", "アドオン風のレベルアップ画面（ゲームの画面の代わりに）", "表示時間", "表示する（テスト）", "レベルが上がると：「レベル N！」、得たもの（体力、マナ、筋力、敏捷性、スタミナ、知性、精神力、タレントポイント：上がったものだけなのでクラスによって異なる）と新しいレベルのスキル、新規と新ランク（マウスを重ねるとツールチップ）。クリックで閉じます。/ih level で再表示します。" },
+        arAR = { "المستوى %d!", "مهارات جديدة", "نقاط المواهب", "ارتقاء المستوى", "نافذة ارتقاء المستوى بنمط الإضافة (بدلًا من نافذة اللعبة)", "مدة العرض", "عرضها (اختبار)", "عند ارتقاء مستوى: «المستوى N!»، وما منحك إياه (الصحة، المانا، القوة، الرشاقة، القدرة على التحمل، الذكاء، الروح، نقاط المواهب: ما ارتفع فقط، لذا حسب فئتك) ومهارات المستوى الجديد، الجديدة والرتب الجديدة (مرّر الفأرة لرؤية التلميح). نقرة تغلقها. /ih level يعرضها من جديد." },
+    }
+    for lang, list in pairs(L) do
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        ns.AddTranslations(lang, t)
+    end
+end
+do
+    ns.AddTranslations("frFR", { ["Open your class trainer once: the addon then knows the spells of every level."] = "Ouvre une fois ton maître de classe : l'addon connaîtra alors les compétences de chaque niveau." })
+    ns.AddTranslations("deDE", { ["Open your class trainer once: the addon then knows the spells of every level."] = "Öffne einmal deinen Klassenlehrer: dann kennt das Addon die Fähigkeiten jeder Stufe." })
+    ns.AddTranslations("esES", { ["Open your class trainer once: the addon then knows the spells of every level."] = "Abre una vez a tu instructor de clase: el addon conocerá entonces las habilidades de cada nivel." })
+    ns.AddTranslations("zhCN", { ["Open your class trainer once: the addon then knows the spells of every level."] = "打开一次你的职业训练师：插件随后就会知道每个等级的技能。" })
+    ns.AddTranslations("koKR", { ["Open your class trainer once: the addon then knows the spells of every level."] = "직업 전문가를 한 번 열면 애드온이 모든 레벨의 기술을 알게 됩니다." })
+    ns.AddTranslations("ruRU", { ["Open your class trainer once: the addon then knows the spells of every level."] = "Открой один раз своего учителя класса: тогда аддон будет знать способности каждого уровня." })
+    ns.AddTranslations("jaJP", { ["Open your class trainer once: the addon then knows the spells of every level."] = "クラストレーナーを一度開くと、アドオンが各レベルのスキルを覚えます。" })
+    ns.AddTranslations("arAR", { ["Open your class trainer once: the addon then knows the spells of every level."] = "افتح مدرّب فئتك مرة واحدة: ستعرف الإضافة عندها مهارات كل مستوى." })
+end
+do
+    local KEYS = { "Click: open or close the options", "Right click: move the elements (unlock or lock)", "Button of Poulpix UI Immersive on the minimap",
+        "Click: land at this stop instead", "You land here.", "The game only lets you land at the next stop.", "Landing at %s.",
+        "The game did not allow landing early here.", "Flight route note" }
+    ns.AddTranslations("enUS", { ["Flight route note"] = "During a flight it sits at the bottom of the screen: the route from start to end with every stop on the way, the time each one is reached and a diamond that moves with you. Click the next stop to land there instead (the game only allows the next one)." })
+    local L = {
+        frFR = { "Clic : ouvrir ou fermer les options", "Clic droit : déplacer les éléments (déverrouiller ou verrouiller)", "Bouton de Poulpix UI Immersive sur la minicarte",
+            "Clic : atterrir à cette escale", "Tu atterris ici.", "Le jeu ne permet d'atterrir qu'à la prochaine escale.", "Atterrissage à %s.",
+            "Le jeu n'a pas permis d'atterrir plus tôt ici.",
+            "Pendant un vol, il s'affiche en bas de l'écran : le trajet du départ à l'arrivée avec chaque escale en route, l'heure à laquelle tu y passes et un losange qui avance avec toi. Clique sur la prochaine escale pour y atterrir (le jeu ne permet que la prochaine)." },
+        deDE = { "Klick: Optionen öffnen oder schließen", "Rechtsklick: Elemente verschieben (entsperren oder sperren)", "Knopf von Poulpix UI Immersive an der Minikarte",
+            "Klick: stattdessen hier landen", "Du landest hier.", "Das Spiel erlaubt nur die Landung am nächsten Halt.", "Landung in %s.",
+            "Das Spiel hat hier keine frühere Landung erlaubt.",
+            "Während eines Flugs erscheint sie unten am Bildschirm: die Strecke vom Start bis zum Ziel mit jedem Halt unterwegs, die Zeit, zu der er erreicht wird, und eine Raute, die mit dir wandert. Klicke auf den nächsten Halt, um dort zu landen (das Spiel erlaubt nur den nächsten)." },
+        esES = { "Clic: abrir o cerrar las opciones", "Clic derecho: mover los elementos (desbloquear o bloquear)", "Botón de Poulpix UI Immersive en el minimapa",
+            "Clic: aterrizar en esta parada", "Aterrizas aquí.", "El juego solo permite aterrizar en la siguiente parada.", "Aterrizando en %s.",
+            "El juego no ha permitido aterrizar antes aquí.",
+            "Durante un vuelo aparece en la parte inferior de la pantalla: la ruta de la salida a la llegada con cada parada del camino, el tiempo en que se alcanza y un rombo que avanza contigo. Haz clic en la siguiente parada para aterrizar allí (el juego solo permite la siguiente)." },
+        zhCN = { "点击：打开或关闭选项", "右键：移动元素（解锁或锁定）", "小地图上的 Poulpix UI Immersive 按钮",
+            "点击：改为在此站降落", "你将在此降落。", "游戏只允许在下一站降落。", "正在降落于 %s。",
+            "游戏不允许在此提前降落。",
+            "飞行时显示在屏幕底部：从起点到终点的航线及途中的每一站、到达各站的时间，以及随你移动的菱形标记。点击下一站即可在那里降落（游戏只允许下一站）。" },
+        koKR = { "클릭: 옵션 열기 또는 닫기", "오른쪽 클릭: 요소 이동 (잠금 해제 또는 잠금)", "미니맵의 Poulpix UI Immersive 버튼",
+            "클릭: 이 경유지에 대신 착륙", "여기에 착륙합니다.", "게임은 다음 경유지에만 착륙을 허용합니다.", "%s에 착륙합니다.",
+            "게임이 여기서 조기 착륙을 허용하지 않았습니다.",
+            "비행 중에는 화면 아래에 표시됩니다: 출발지에서 도착지까지의 경로와 도중의 모든 경유지, 각 경유지에 도달하는 시간, 그리고 함께 움직이는 마름모. 다음 경유지를 클릭하면 그곳에 착륙합니다 (게임은 다음 경유지만 허용합니다)." },
+        ruRU = { "Клик: открыть или закрыть настройки", "Правый клик: перемещать элементы (разблокировать или заблокировать)", "Кнопка Poulpix UI Immersive у миникарты",
+            "Клик: приземлиться на этой остановке", "Ты приземлишься здесь.", "Игра позволяет приземлиться только на следующей остановке.", "Посадка: %s.",
+            "Игра не позволила приземлиться здесь раньше.",
+            "Во время полёта он виден внизу экрана: маршрут от начала до конца со всеми остановками по пути, время их достижения и ромб, который движется вместе с тобой. Щёлкни по следующей остановке, чтобы приземлиться там (игра позволяет только следующую)." },
+        jaJP = { "クリック：オプションを開く・閉じる", "右クリック：要素を移動（ロック解除・ロック）", "ミニマップの Poulpix UI Immersive ボタン",
+            "クリック：この経由地で降りる", "ここで着陸します。", "ゲームでは次の経由地でしか着陸できません。", "%s に着陸します。",
+            "ゲームはここでの早期着陸を許可しませんでした。",
+            "飛行中は画面下に表示されます：出発地から到着地までのルートと途中の各経由地、そこに着く時間、そして一緒に進むひし形。次の経由地をクリックするとそこで着陸します（ゲームでは次の経由地のみ可能）。" },
+        arAR = { "نقرة: فتح الخيارات أو إغلاقها", "نقرة يمنى: تحريك العناصر (فتح القفل أو القفل)", "زر Poulpix UI Immersive على الخريطة المصغرة",
+            "نقرة: الهبوط في هذه المحطة بدلًا من ذلك", "ستهبط هنا.", "تسمح اللعبة بالهبوط في المحطة التالية فقط.", "الهبوط في %s.",
+            "لم تسمح اللعبة بالهبوط المبكر هنا.",
+            "أثناء الطيران يظهر أسفل الشاشة: المسار من البداية إلى النهاية مع كل محطة على الطريق، والوقت الذي تصل فيه إليها، ومعيّن يتقدم معك. انقر على المحطة التالية للهبوط فيها (تسمح اللعبة بالتالية فقط)." },
+    }
+    for lang, list in pairs(L) do
+        assert(#list == #KEYS, "launcher keys " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        ns.AddTranslations(lang, t)
+    end
+    ns.AddTranslations("frFR", { ["Crossroads"] = "La Croisée", ["The Barrens"] = "Tarides", ["Sun Rock Retreat"] = "Retraite de Roche-Soleil",
+        ["Stonetalon Mountains"] = "Les Serres-Rocheuses", ["Shadowprey Village"] = "Proie-de-l'Ombre", ["Desolace"] = "Désolace" })
+end
+do
+    local KEYS = { "Merchants", "All the merchant's items on one page (the window grows)",
+        "Quantity window without the one-stack limit (Shift + click on an item)", "How many?", "Max", "Buy", "Cancel", "Total: %s",
+        "At most %d (money, stock and bag room)", "%s for %d", "Not enough money for the rest.", "Buying %d %s..." }
+    local L = {
+        frFR = { "Marchands", "Tous les articles du marchand sur une seule page (la fenêtre s'agrandit)",
+            "Fenêtre de quantité sans la limite d'une pile par achat (Maj + clic sur un article)", "Combien ?", "Max", "Acheter", "Annuler", "Total : %s",
+            "Au plus %d (argent, stock et place dans les sacs)", "%s les %d", "Pas assez d'argent pour la suite.", "Achat de %d %s..." },
+        deDE = { "Händler", "Alle Waren des Händlers auf einer Seite (das Fenster wird größer)",
+            "Mengenfenster ohne die Grenze von einem Stapel pro Kauf (Umschalt + Klick auf eine Ware)", "Wie viele?", "Max", "Kaufen", "Abbrechen", "Gesamt: %s",
+            "Höchstens %d (Geld, Vorrat und Taschenplatz)", "%s für %d", "Nicht genug Geld für den Rest.", "Kaufe %d %s..." },
+        esES = { "Mercaderes", "Todos los artículos del mercader en una sola página (la ventana crece)",
+            "Ventana de cantidad sin el límite de una pila por compra (Mayús + clic en un artículo)", "¿Cuántos?", "Máx", "Comprar", "Cancelar", "Total: %s",
+            "Como mucho %d (dinero, existencias y espacio en las bolsas)", "%s por %d", "No hay dinero suficiente para el resto.", "Comprando %d %s..." },
+        zhCN = { "商人", "商人的所有物品显示在同一页（窗口会变大）",
+            "不受每次一组限制的数量窗口（Shift + 点击物品）", "多少个？", "最大", "购买", "取消", "总计：%s",
+            "最多 %d（金钱、库存和背包空间）", "%s / %d 个", "剩余部分的钱不够。", "正在购买 %d 个 %s……" },
+        koKR = { "상인", "상인의 모든 물품을 한 페이지에 (창이 커집니다)",
+            "구매당 한 묶음 제한 없는 수량 창 (Shift + 물품 클릭)", "몇 개?", "최대", "구매", "취소", "합계: %s",
+            "최대 %d개 (돈, 재고, 가방 공간)", "%s (%d개)", "나머지를 살 돈이 부족합니다.", "%d개 %s 구매 중..." },
+        ruRU = { "Торговцы", "Все товары торговца на одной странице (окно увеличивается)",
+            "Окно количества без ограничения в одну стопку за покупку (Shift + клик по товару)", "Сколько?", "Макс.", "Купить", "Отмена", "Итого: %s",
+            "Не больше %d (деньги, запас и место в сумках)", "%s за %d", "Не хватает денег на остальное.", "Покупка %d %s..." },
+        jaJP = { "商人", "商人の全商品を1ページに（ウィンドウが大きくなります）",
+            "1回1スタックの制限がない数量ウィンドウ（Shift + 商品をクリック）", "いくつ？", "最大", "購入", "キャンセル", "合計：%s",
+            "最大 %d（所持金、在庫、バッグの空き）", "%s（%d 個）", "残りを買うお金が足りません。", "%d 個の %s を購入中…" },
+        arAR = { "التجار", "كل سلع التاجر في صفحة واحدة (تكبر النافذة)",
+            "نافذة كمية بلا حد الكومة الواحدة لكل شراء (Shift + نقرة على السلعة)", "كم؟", "الأقصى", "شراء", "إلغاء", "المجموع: %s",
+            "%d على الأكثر (المال والمخزون ومساحة الحقائب)", "%s مقابل %d", "لا يكفي المال للباقي.", "جارٍ شراء %d %s..." },
+    }
+    for lang, list in pairs(L) do
+        assert(#list == #KEYS, "merchant keys " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        ns.AddTranslations(lang, t)
+    end
+end
+do
+    local L = {
+        frFR = { "Donjons débloqués", "Raid" }, deDE = { "Freigeschaltete Dungeons", "Schlachtzug" },
+        esES = { "Mazmorras desbloqueadas", "Banda" }, zhCN = { "已解锁的地下城", "团队副本" },
+        koKR = { "해금된 던전", "공격대" }, ruRU = { "Открытые подземелья", "Рейд" },
+        jaJP = { "解放されたダンジョン", "レイド" }, arAR = { "الزنزانات المفتوحة", "غارة" },
+    }
+    for lang, v in pairs(L) do ns.AddTranslations(lang, { ["Dungeons unlocked"] = v[1], ["Raid"] = v[2] }) end
+end
+do
+    local KEYS = { "Stat weights units note", "per 1 %", "per point", "per 1 DPS" }
+    ns.AddTranslations("enUS", { ["Stat weights units note"] = "Score for one unit of each stat, as written on the items: per 1 % for the chances (hit, crit, dodge, parry, block), per point for the others. Highest first." })
+    local L = {
+        frFR = { "Score pour une unité de chaque stat, telle qu'elle est écrite sur les objets : par 1 % pour les chances (toucher, critique, esquive, parade, blocage), par point pour les autres. Du plus élevé au plus bas.", "par 1 %", "par point", "par 1 DPS" },
+        deDE = { "Wertung für eine Einheit jedes Werts, wie er auf den Gegenständen steht: pro 1 % bei den Chancen (Treffer, kritisch, Ausweichen, Parieren, Blocken), pro Punkt bei den anderen. Höchster zuerst.", "pro 1 %", "pro Punkt", "pro 1 DPS" },
+        esES = { "Puntuación por una unidad de cada atributo, tal como aparece en los objetos: por 1 % para las probabilidades (golpe, crítico, esquiva, parada, bloqueo), por punto para los demás. De mayor a menor.", "por 1 %", "por punto", "por 1 DPS" },
+        zhCN = { "每种属性一个单位的评分，按物品上写的单位：几率类（命中、暴击、躲闪、招架、格挡）按每 1%，其他按每点。从高到低。", "每 1%", "每点", "每 1 DPS" },
+        koKR = { "아이템에 적힌 단위 기준, 각 능력치 1단위당 점수: 확률(적중, 치명타, 회피, 무기 막기, 방패 막기)은 1%당, 나머지는 1포인트당. 높은 순.", "1%당", "포인트당", "1 DPS당" },
+        ruRU = { "Очки за одну единицу каждой характеристики, как она указана на предметах: за 1 % для шансов (меткость, крит, уклонение, парирование, блок), за единицу для остальных. По убыванию.", "за 1 %", "за ед.", "за 1 DPS" },
+        jaJP = { "アイテムに書かれた単位での各ステータス1単位あたりのスコア：確率（命中、クリティカル、回避、受け流し、ブロック）は1%あたり、その他は1ポイントあたり。高い順。", "1%あたり", "1ポイントあたり", "1 DPSあたり" },
+        arAR = { "النقاط لوحدة واحدة من كل خاصية كما هي مكتوبة على العناصر: لكل 1 % للفرص (الإصابة، الضربة الحرجة، المراوغة، الصد، الحجب)، ولكل نقطة للبقية. من الأعلى إلى الأدنى.", "لكل 1 %", "لكل نقطة", "لكل 1 DPS" },
+    }
+    for lang, list in pairs(L) do
+        assert(#list == #KEYS, "weights keys " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        ns.AddTranslations(lang, t)
+    end
+end
+-- gear judge: the profile names ("<tree> - <situation> (<variant>)") and the player's own profiles
+do
+    local KEYS = { "Gear Solo", "Gear Group", "Gear Raid", "Gear AoE farming", "Gear PvP", "Gear old profile", "Gear two-hander",
+        "Gear dual wield", "Gear daggers", "Gear AoE", "Gear tank", "Gear melee", "Gear utility", "Gear cat", "Gear bear",
+        "My profile %d", "Leveling: solo or in a group", "Group (dungeons)", "Your own profiles", "Own profiles note",
+        "New profile from the one in use", "Delete this profile", "Weights of this profile" }
+    local T = {
+        enUS = { "Solo", "Group", "Raid", "AoE farming", "PvP", "old", "two-hander", "dual wield", "daggers", "AoE", "tank", "melee",
+            "utility", "cat", "bear", nil, nil, nil, nil,
+            "Your own score profile: made from the profile in use (its weights at your level), then each weight typed in as you like. Chosen at once in the Profile list, it stays your choice until you take another one. Each class has its own." },
+        frFR = { "Solo", "Groupe", "Raid", "Farm de zone", "JcJ", "ancien", "deux mains", "ambidextrie", "dagues", "zone", "tank", "mêlée",
+            "utilitaire", "félin", "ours", "Mon profil %d", "Montée en niveau : en solo ou en groupe", "Groupe (donjons)", "Tes propres profils",
+            "Ton propre profil de score : fait à partir du profil utilisé (ses poids à ton niveau), puis chaque poids tapé comme tu veux. Choisi tout de suite dans la liste Profil, il reste ton choix jusqu'à ce que tu en prennes un autre. Chaque classe a les siens.",
+            "Nouveau profil à partir de celui utilisé", "Supprimer ce profil", "Poids de ce profil" },
+        deDE = { "Solo", "Gruppe", "Schlachtzug", "Flächen-Farmen", "PvP", "alt", "Zweihand", "Beidhändig", "Dolche", "Fläche", "Tank", "Nahkampf",
+            "Nutzen", "Katze", "Bär", "Mein Profil %d", "Leveln: solo oder in der Gruppe", "Gruppe (Dungeons)", "Deine eigenen Profile",
+            "Dein eigenes Wertungsprofil: aus dem verwendeten Profil erstellt (seine Gewichte auf deiner Stufe), dann jedes Gewicht nach Wunsch eingetippt. Sofort in der Profilliste gewählt, bleibt es deine Wahl, bis du ein anderes nimmst. Jede Klasse hat ihre eigenen.",
+            "Neues Profil aus dem verwendeten", "Dieses Profil löschen", "Gewichte dieses Profils" },
+        esES = { "Solo", "Grupo", "Banda", "Farmeo en área", "JcJ", "antiguo", "a dos manos", "dos armas", "dagas", "área", "tanque", "cuerpo a cuerpo",
+            "utilidad", "felino", "oso", "Mi perfil %d", "Subida de nivel: en solitario o en grupo", "Grupo (mazmorras)", "Tus propios perfiles",
+            "Tu propio perfil de puntuación: hecho a partir del perfil en uso (sus pesos a tu nivel), luego cada peso escrito como quieras. Elegido al instante en la lista Perfil, sigue siendo tu elección hasta que tomes otro. Cada clase tiene los suyos.",
+            "Nuevo perfil a partir del que se usa", "Borrar este perfil", "Pesos de este perfil" },
+        zhCN = { "单人", "小队", "团队", "范围刷怪", "PvP", "旧版", "双手", "双持", "匕首", "范围", "坦克", "近战",
+            "辅助", "猎豹", "熊", "我的配置 %d", "升级：单人或小队", "小队（地下城）", "你自己的配置",
+            "你自己的评分配置：从当前使用的配置生成（你当前等级的权重），然后按你的想法输入每个权重。会立即在配置列表中选中，直到你选择其他配置。每个职业各有自己的配置。",
+            "从当前配置新建", "删除此配置", "此配置的权重" },
+        koKR = { "솔로", "파티", "공격대", "광역 사냥", "PvP", "구버전", "양손", "쌍수", "단검", "광역", "탱커", "근접",
+            "유틸", "표범", "곰", "내 프로필 %d", "레벨업: 솔로 또는 파티", "파티 (던전)", "나만의 프로필",
+            "나만의 점수 프로필: 사용 중인 프로필(현재 레벨의 가중치)로 만든 뒤 각 가중치를 원하는 대로 입력합니다. 프로필 목록에서 바로 선택되며, 다른 프로필을 고를 때까지 유지됩니다. 직업마다 따로 있습니다.",
+            "사용 중인 프로필로 새 프로필", "이 프로필 삭제", "이 프로필의 가중치" },
+        ruRU = { "Соло", "Группа", "Рейд", "Фарм по площади", "PvP", "старый", "двуручное", "два оружия", "кинжалы", "площадь", "танк", "ближний бой",
+            "поддержка", "кошка", "медведь", "Мой профиль %d", "Прокачка: соло или в группе", "Группа (подземелья)", "Ваши профили",
+            "Ваш собственный профиль оценки: создаётся из используемого профиля (его веса на вашем уровне), затем каждый вес вводится как угодно. Сразу выбирается в списке профилей и остаётся вашим выбором, пока вы не выберете другой. У каждого класса свои.",
+            "Новый профиль из используемого", "Удалить этот профиль", "Веса этого профиля" },
+        jaJP = { "ソロ", "グループ", "レイド", "範囲狩り", "PvP", "旧", "両手", "二刀流", "ダガー", "範囲", "タンク", "近接",
+            "ユーティリティ", "キャット", "ベア", "マイプロファイル %d", "レベル上げ：ソロかグループ", "グループ（ダンジョン）", "自分のプロファイル",
+            "自分のスコアプロファイル：使用中のプロファイル（現在レベルの重み）から作り、各重みを好きに入力します。プロファイル一覧ですぐ選ばれ、別のものを選ぶまでそのままです。クラスごとに別です。",
+            "使用中のプロファイルから新規作成", "このプロファイルを削除", "このプロファイルの重み" },
+        arAR = { "منفرد", "مجموعة", "غارة", "جمع جماعي", "قتال اللاعبين", "قديم", "بيدين", "سلاحان", "خناجر", "منطقة", "دبابة", "قتال قريب",
+            "دعم", "قط", "دب", "ملفي %d", "رفع المستوى: منفردًا أو في مجموعة", "مجموعة (زنزانات)", "ملفاتك الخاصة",
+            "ملف تقييمك الخاص: يُصنع من الملف المستخدم (أوزانه في مستواك)، ثم تكتب كل وزن كما تريد. يُختار فورًا في قائمة الملفات ويبقى اختيارك حتى تختار غيره. لكل فئة ملفاتها.",
+            "ملف جديد من الملف المستخدم", "حذف هذا الملف", "أوزان هذا الملف" },
+    }
+    for lang, list in pairs(T) do
+        local t = {}
+        for i, k in ipairs(KEYS) do if list[i] then t[k] = list[i] end end
+        A(lang, t)
+    end
+end

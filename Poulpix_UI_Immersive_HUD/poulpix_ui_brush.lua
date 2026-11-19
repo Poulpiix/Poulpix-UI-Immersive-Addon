@@ -43,7 +43,7 @@ ns.WINDOW_GROUPS = {
     { "friends", "Friends", "FRIENDS", { "FriendsFrame", "ChannelFrame" } },
     { "guild", "Guild and communities", "GUILD", { "GuildFrame", "CommunitiesFrame", "GuildBankFrame", "GuildRegistrarFrame" } },
     { "groupfinder", "Group finder", "GROUP_FINDER", { "PVEFrame", "LFGParentFrame", "LFDParentFrame", "LFGListingFrame",
-        "LFGBrowseFrame", "RaidParentFrame" } },
+        "LFGBrowseFrame", "RaidParentFrame", "PoulpixUIGroupFinder" } },
     { "pvp", "PvP", "PVP", { "PVPFrame", "PVPParentFrame", "HonorFrame", "WorldStateScoreFrame", "BattlefieldFrame", "ArenaFrame" } },
     { "trade", "Merchants, trade and mail", false, { "MerchantFrame", "TradeFrame", "MailFrame", "OpenMailFrame", "LootFrame",
         "LootHistoryFrame", "GroupLootHistoryFrame", "ItemSocketingFrame", "ItemUpgradeFrame", "StackSplitFrame" } },

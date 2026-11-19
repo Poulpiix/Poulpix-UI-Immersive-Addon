@@ -21,16 +21,29 @@ local function CreateCast()
     f:SetScript("OnUpdate", function(self)
         local db = ns.db
         local name, frac, locked, channel, left, total
-        local held
+        local held, timer
         if db.show.focus and db.show.focusCast and UnitExists(UNIT) then
             name, frac, locked, channel, left, total = ns.GetCastProgress(UNIT)
-            if frac then ns.CastSeen(UNIT) end
-            held = (not frac) and ns.CastHold(UNIT)
+            if frac then ns.CastSeen(UNIT)
+            else
+                local n, d, ch = ns.GetCastTimer(UNIT)
+                if d then name, timer, channel = n, d, ch end
+            end
+            held = (not frac) and (not timer) and ns.CastHold(UNIT)
             if held then name, frac, locked, channel, left = held, 1, false, false, nil end
         elseif ns.Preview() and db.show.focusCast then
             name, frac = "Spell name", 0.4
         end
-        if frac then
+        if timer then
+            local r, g, b, a = ns.CastColour(nil, UNIT)
+            local br, bg, bb, ba = Col("healthBg")
+            self.bar:Timer(timer, channel, r, g, b, a, br, bg, bb, ba)
+            ns.CastDecorate(self.bar, nil, channel, nil, false)
+            pcall(self.text.SetText, self.text, name)
+            self.text:SetTextColor(Col("prompt"))
+            self.bar.frame:Show()
+            ShowIf(self.text, db.focus.castText ~= false)
+        elseif frac then
             local r, g, b, a = ns.CastColour(locked, (not held) and UNIT or nil)
             if held then r, g, b = Col("healthLow") end
             local br, bg, bb, ba = Col("healthBg")
@@ -44,7 +57,7 @@ local function CreateCast()
             self.bar.frame:Hide()
             self.text:Hide()
         end
-        local on = frac ~= nil
+        local on = frac ~= nil or timer ~= nil
         if on ~= self.active then
             self.active = on
             ns.SetContent(self, on and UnitExists(UNIT) and true or false)

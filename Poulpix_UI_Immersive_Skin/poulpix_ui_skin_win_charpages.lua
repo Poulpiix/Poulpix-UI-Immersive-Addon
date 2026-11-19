@@ -346,6 +346,40 @@ function H.PopupFit(f, d)
     if not (d and d.bg) or not ThemeOn("win") then return end
     local fTop, fH, fW = Call(f, "GetTop"), Num(Call(f, "GetHeight"), 0), Num(Call(f, "GetWidth"), 0)
     if type(fTop) ~= "number" or fH <= 0 then return end
+    -- the warning icon (destroy an item...): the game centres it on the whole popup, which is taller than its
+    -- text and buttons, so it hung under them; it goes on the left, centred on the message and the buttons
+    -- under it (from the top of the text to the bottom of the lowest shown button)
+    local icon, msg = rawget(f, "AlertIcon"), rawget(f, "Text")
+    if type(icon) == "table" and type(msg) == "table" and Call(icon, "IsShown") and not (InCombatLockdown() and Call(f, "IsProtected")) then
+        local mt, mb = Call(msg, "GetTop"), Call(msg, "GetBottom")
+        if type(mb) == "number" then
+            local n = Call(f, "GetName")
+            local cont = rawget(f, "ButtonContainer")
+            for _, k in ipairs({ "Button1", "Button2", "Button3", "Button4", "ExtraButton" }) do
+                local b = (type(cont) == "table" and rawget(cont, k)) or rawget(f, k) or (type(n) == "string" and _G[n .. k])
+                if type(b) == "table" and Call(b, "IsVisible") then
+                    local bb = Call(b, "GetBottom")
+                    if type(bb) == "number" and bb < mb then mb = bb end
+                end
+            end
+        end
+        if type(mt) == "number" and type(mb) == "number" then
+            if not restore[icon] then
+                local pts = {}
+                for i = 1, Num(Call(icon, "GetNumPoints"), 0) do pts[i] = { Call(icon, "GetPoint", i) } end
+                restore[icon] = function()
+                    pcall(function()
+                        icon:ClearAllPoints()
+                        for _, pt in ipairs(pts) do icon:SetPoint(unpack(pt)) end
+                    end)
+                end
+            end
+            pcall(function()
+                icon:ClearAllPoints()
+                icon:SetPoint("LEFT", f, "TOPLEFT", 24, (mt + mb) / 2 - fTop)
+            end)
+        end
+    end
     local top, bottom, minL, maxR
     local function Take(o)
         local t, b = Call(o, "GetTop"), Call(o, "GetBottom")
@@ -482,6 +516,8 @@ local function AfterTree(f, opts)
     if f == _G.PlayerSpellsFrame then pcall(H.HookTalentsFade, f) end
     if f == _G.AuctionHouseFrame then pcall(H.AuctionFix, f) end
     if f == _G.CalendarFrame then pcall(H.CalendarFix) end
+    if f == _G.DressUpFrame and H.DressUpPanels then pcall(H.DressUpPanels, f) end
+    if f == _G.GuildControlUI and H.GuildControlFix then pcall(H.GuildControlFix, f) end
     if f == _G.SettingsPanel then pcall(SK.DressSettings, f) end
     if f == _G.TaxiFrame or Key(f):find("taxi", 1, true) then pcall(KeepMapArt, f, 1) end
     if opts.sub then KeepTitle(TitleOf(f)) end

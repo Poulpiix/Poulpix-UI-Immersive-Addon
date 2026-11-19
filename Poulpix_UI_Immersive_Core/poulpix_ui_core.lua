@@ -550,6 +550,9 @@ function ns.ApplyAll()
     Step("ClassicWindows_Apply", ns.ClassicWindows_Apply)
     Step("Macros_Apply", ns.Macros_Apply)
     Step("Bags_Apply", ns.Bags_Apply)
+    Step("Launcher_Apply", ns.Launcher_Apply)
+    Step("Merchant_Apply", ns.Merchant_Apply)
+    Step("LFG_Apply", ns.LFG_Apply)
 end
 local elapsed, reapply = 0, 0
 local tweensStep = ns.PerfWrap("core: fades in progress", RunTweens)
@@ -586,7 +589,7 @@ core:SetScript("OnEvent", function(self, event, arg1)
         if not ns.db then return end
         for _, init in ipairs({ "Profiles_CheckCharacter", "Frames_Init", "Frames_CreatePlayerClicker", "ActionBars_Init",
             "Nameplates_Init", "World_Init", "Camera_Init", "Waypoint_Init", "Skin_Init", "Cooldowns_Init", "Extras_Init", "ClassTools_Init", "Travel_Init", "Mirror_Init", "Tools_Init", "Auto_Init", "GroupPlus_Init", "PlatePlus_Init", "QuestPlus_Init", "HudPlus_Init", "ChatPlus_Init", "ClassicWindows_Init", "Macros_Init", "Group_Init", "Movers_Init",
-            "Bags_Init", "Options_Init" }) do
+            "QuestDone_Init", "Bags_Init", "Launcher_Init", "Merchant_Init", "LFG_Init", "Options_Init" }) do
             ns.SafeStep(init, ns[init])
         end
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -920,6 +923,20 @@ local function Slash(msg)
         local ok, lines = pcall(ns.Gear_Diag)
         local text = ok and table.concat(lines, "\n") or ("gear diagnostics failed: " .. tostring(lines))
         if ns.Report_Show then ns.Report_Show(text) else ns.Print(text) end
+        return
+    end
+    if (cmd == "lfg" or cmd == "groupe" or cmd == "group") and ns.LFG_Toggle then
+        ns.LFG_Toggle()
+        return
+    end
+    if cmd == "lfgdiag" and ns.LFG_Diag then
+        local ok, lines = pcall(ns.LFG_Diag)
+        local text = ok and table.concat(lines, "\n") or ("group finder diagnostics failed: " .. tostring(lines))
+        if ns.Report_Show then ns.Report_Show(text) else ns.Print(text) end
+        return
+    end
+    if (cmd == "level" or cmd == "niveau") and ns.LevelUp_Test then
+        ns.LevelUp_Test(rest)
         return
     end
     if cmd == "stats" and ns.Skin_StatsDiag then

@@ -112,3 +112,50 @@ F("Bank bag slot not bought", "Emplacement de sac de banque non acheté", "Bank-
 F("Empty bag slot", "Emplacement de sac vide", "Leerer Taschenplatz", "Casilla de bolsa vacía", "空背包栏位", "빈 가방 칸",
     "Пустая ячейка сумки", "空のバッグスロット", "خانة حقيبة فارغة")
 F("items", "objets", "Gegenstände", "objetos", "件物品", "개 아이템", "предметов", "個のアイテム", "عناصر")
+F("Keyring", "Trousseau de clés", "Schlüsselbund", "Llavero", "钥匙链", "열쇠 고리", "Связка ключей", "キーリング", "حلقة المفاتيح")
+F("Click to fold", "Clic pour réduire", "Klicken zum Einklappen", "Clic para plegar", "点击折叠", "클릭하여 접기",
+    "Нажмите, чтобы свернуть", "クリックで折りたたむ", "انقر للطي")
+F("Click to unfold", "Clic pour déplier", "Klicken zum Ausklappen", "Clic para desplegar", "点击展开", "클릭하여 펼치기",
+    "Нажмите, чтобы развернуть", "クリックで展開", "انقر للتوسيع")
+-- quest items no longer needed (Bags/poulpix_ui_questdone.lua)
+F("Quest items no longer needed", "Objets de quête inutiles", "Nicht mehr benötigte Questgegenstände", "Objetos de misión ya inútiles",
+    "不再需要的任务物品", "더 이상 필요 없는 퀘스트 아이템", "Ненужные предметы заданий", "不要になったクエストアイテム", "أغراض مهام لم تعد لازمة")
+F("Quest items no longer needed in their own section", "Objets de quête inutiles dans leur propre section",
+    "Nicht mehr benötigte Questgegenstände in eigenem Bereich", "Objetos de misión ya inútiles en su propia sección",
+    "不再需要的任务物品单独分组", "더 이상 필요 없는 퀘스트 아이템을 별도 구역에", "Ненужные предметы заданий в отдельном разделе",
+    "不要になったクエストアイテムを別の区分に", "أغراض المهام غير اللازمة في قسم خاص")
+F("Quest items no longer needed note",
+    "Un objet qui lance une quête déjà faite, un objet donné par une quête finie ou abandonnée, ou un objet de quête qu'aucune quête de ton journal ne demande. L'infobulle dit pourquoi ; rien n'est jamais détruit à ta place. Un objet qu'aucune quête ne cite mais dont une quête de livraison pourrait avoir besoin reste dans Objets de quête (« peut-être plus utile » dans l'infobulle).",
+    "Ein Gegenstand, der eine bereits erledigte Quest startet, ein Gegenstand einer erledigten oder abgebrochenen Quest oder ein Questgegenstand, den keine Quest deines Logs verlangt. Der Tooltip sagt warum; es wird nie etwas für dich zerstört. Ein Gegenstand, den keine Quest nennt, den aber eine Lieferquest brauchen könnte, bleibt bei den Questgegenständen (\"vielleicht nicht mehr benötigt\" im Tooltip).",
+    "Un objeto que inicia una misión ya hecha, un objeto dado por una misión terminada o abandonada, o un objeto de misión que ninguna misión de tu registro pide. La descripción dice por qué; nunca se destruye nada por ti. Un objeto que ninguna misión nombra pero que una misión de entrega podría necesitar se queda en Objetos de misión (\"quizá ya inútil\" en la descripción).",
+    "开始一个已完成任务的物品、已完成或已放弃任务给的物品，或你任务日志中没有任务需要的任务物品。鼠标提示会说明原因；插件绝不会替你摧毁任何东西。没有任务提到、但送信类任务可能需要的物品仍留在任务物品中（提示中显示“可能不再需要”）。",
+    "이미 완료한 퀘스트를 시작하는 아이템, 완료했거나 포기한 퀘스트가 준 아이템, 또는 퀘스트 목록의 어떤 퀘스트도 요구하지 않는 퀘스트 아이템입니다. 툴팁에 이유가 표시되며, 애드온이 대신 파괴하는 일은 없습니다. 어떤 퀘스트도 언급하지 않지만 배달 퀘스트에 필요할 수 있는 아이템은 퀘스트 아이템에 남습니다 (툴팁에 \"더 이상 필요 없을 수도\").",
+    "Предмет, начинающий уже выполненное задание, предмет от выполненного или отменённого задания, или предмет задания, который не нужен ни одному заданию журнала. Подсказка объясняет почему; аддон никогда ничего не уничтожает за вас. Предмет, который не упоминается ни в одном задании, но может понадобиться для задания на доставку, остаётся в предметах заданий («возможно, больше не нужен» в подсказке).",
+    "完了済みのクエストを開始するアイテム、完了または破棄したクエストがくれたアイテム、またはクエストログのどのクエストも必要としないクエストアイテムです。ツールチップに理由が出ます。アドオンが代わりに破壊することはありません。どのクエストにも名前が出ないが配達クエストに必要かもしれないアイテムはクエストアイテムに残ります（ツールチップに「もう不要かも」）。",
+    "غرض يبدأ مهمة أنجزتها، أو غرض أعطته مهمة منتهية أو متروكة، أو غرض مهمة لا تطلبه أي مهمة في سجلك. يوضح التلميح السبب؛ لا تُتلف الإضافة أي شيء بدلًا منك. الغرض الذي لا تذكره أي مهمة لكن قد تحتاجه مهمة توصيل يبقى في أغراض المهام (\"ربما لم يعد لازمًا\" في التلميح).")
+F("No longer needed: the quest this item starts is done.", "Plus utile : la quête que lance cet objet est déjà faite.",
+    "Nicht mehr benötigt: Die Quest, die dieser Gegenstand startet, ist erledigt.", "Ya inútil: la misión que inicia este objeto ya está hecha.",
+    "不再需要：此物品开始的任务已完成。", "더 이상 필요 없음: 이 아이템이 시작하는 퀘스트를 이미 완료했습니다.",
+    "Больше не нужен: задание, которое начинает этот предмет, уже выполнено.", "不要：このアイテムが開始するクエストは完了済みです。",
+    "لم يعد لازمًا: المهمة التي يبدأها هذا الغرض منجزة.")
+F("No longer needed: the quest that gave you this item is done or gone from your log.",
+    "Plus utile : la quête qui t'a donné cet objet est finie ou n'est plus dans ton journal.",
+    "Nicht mehr benötigt: Die Quest, die dir diesen Gegenstand gab, ist erledigt oder nicht mehr im Log.",
+    "Ya inútil: la misión que te dio este objeto está terminada o ya no está en tu registro.",
+    "不再需要：给你此物品的任务已完成或已不在任务日志中。", "더 이상 필요 없음: 이 아이템을 준 퀘스트를 완료했거나 목록에서 사라졌습니다.",
+    "Больше не нужен: задание, давшее этот предмет, выполнено или его нет в журнале.",
+    "不要：このアイテムをくれたクエストは完了したか、ログからなくなりました。", "لم يعد لازمًا: المهمة التي أعطتك هذا الغرض منتهية أو لم تعد في سجلك.")
+F("No longer needed: no quest of your log asks for it.", "Plus utile : aucune quête de ton journal ne le demande.",
+    "Nicht mehr benötigt: Keine Quest deines Logs verlangt ihn.", "Ya inútil: ninguna misión de tu registro lo pide.",
+    "不再需要：你任务日志中没有任务需要它。", "더 이상 필요 없음: 퀘스트 목록의 어떤 퀘스트도 요구하지 않습니다.",
+    "Больше не нужен: ни одно задание журнала его не требует.", "不要：クエストログのどのクエストも必要としていません。",
+    "لم يعد لازمًا: لا تطلبه أي مهمة في سجلك.")
+F("Maybe no longer needed: no quest of your log names it (a quest to deliver something may still need it).",
+    "Peut-être plus utile : aucune quête de ton journal ne le cite (une quête de livraison peut encore en avoir besoin).",
+    "Vielleicht nicht mehr benötigt: Keine Quest deines Logs nennt ihn (eine Lieferquest könnte ihn noch brauchen).",
+    "Quizá ya inútil: ninguna misión de tu registro lo nombra (una misión de entrega aún podría necesitarlo).",
+    "可能不再需要：你任务日志中没有任务提到它（送信类任务可能仍需要）。",
+    "더 이상 필요 없을 수도: 퀘스트 목록의 어떤 퀘스트도 언급하지 않습니다 (배달 퀘스트에 아직 필요할 수 있음).",
+    "Возможно, больше не нужен: ни одно задание журнала его не упоминает (задание на доставку ещё может его требовать).",
+    "もう不要かも：クエストログのどのクエストにも名前がありません（配達クエストにはまだ必要かもしれません）。",
+    "ربما لم يعد لازمًا: لا تذكره أي مهمة في سجلك (قد تحتاجه مهمة توصيل بعد).")

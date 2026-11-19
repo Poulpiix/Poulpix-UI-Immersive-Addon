@@ -369,6 +369,7 @@ local function Lines(d, f, anchor, layer, sub, outset)
     L[2]:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", -o, -o); L[2]:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", o, -o); L[2]:SetHeight(1)
     L[3]:SetPoint("TOPLEFT", anchor, "TOPLEFT", -o, o); L[3]:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", -o, -o); L[3]:SetWidth(1)
     L[4]:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", o, o); L[4]:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", o, -o); L[4]:SetWidth(1)
+    L.outset = o
     return L
 end
 local function SetLines(L, r, g, b, a)

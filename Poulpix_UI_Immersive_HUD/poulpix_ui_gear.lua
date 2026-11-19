@@ -76,22 +76,175 @@ local AUTO = {
         top = { "BALANCE_RAID", "CAT_RAID", "RESTO_RAID" } },
 }
 local MAX_LEVEL = 60
--- every profile of the class for the options: { value, label }
-function G.Profiles()
+-- the addon's own profile names: "<talent tree> - <situation> (<variant>)", the tree name from the game (in
+-- its language), the situation and the variant from the addon's translations or a spell name from the game.
+-- [key] = { tree index, situation, variants }; a variant is a translation key or a spell id.
+local CTX_ORDER = { solo = 1, group = 2, raid = 3, farm = 4, pvp = 5 }
+local CTX_LABEL = { solo = "Gear Solo", group = "Gear Group", raid = "Gear Raid", farm = "Gear AoE farming", pvp = "Gear PvP" }
+local NAMES = {
+    WARRIOR = { Leveling = { 1, "solo" }, Leveling_ArmsDungeon = { 1, "group" }, Leveling_DW = { 2, "solo", { "dual wield" } },
+        Leveling_Tank = { 3, "solo" }, Leveling_TankDungeon = { 3, "group" },
+        ARMS_FARM = { 1, "farm", { "two-hander" } }, ARMS_MS = { 1, "raid", { "old" } }, ARMS_PVP = { 1, "pvp" }, ARMS_RAID = { 1, "raid" },
+        DEEP_PROT = { 3, "raid", { "old" } }, FURY_2H = { 2, "raid", { "two-hander" } }, FURY_DW = { 2, "raid", { "dual wield" } },
+        PROT_AOE = { 3, "farm" }, PROT_RAID = { 3, "raid" } },
+    PALADIN = { Leveling = { 3, "solo" }, Leveling_Healer = { 1, "solo", { 20473 } }, Leveling_HealerDungeon = { 1, "group" },
+        Leveling_RetDungeon = { 3, "group" }, Leveling_Tank = { 2, "solo" }, Leveling_TankDungeon = { 2, "group" },
+        HOLY_DEEP = { 1, "raid", { "old" } }, HOLY_RAID = { 1, "raid" }, PROT_AOE = { 2, "farm" }, PROT_DEEP = { 2, "raid" },
+        RECK_BOMB = { 2, "pvp", { 20177 } }, RET_FARM = { 3, "farm" }, RET_PVP = { 3, "pvp" }, RET_STANDARD = { 3, "raid" },
+        SHOCKADIN = { 1, "pvp", { 20473 } } },
+    ROGUE = { Leveling = { 2, "solo" }, Leveling_Dagger = { 1, "solo" }, Leveling_DaggerDungeon = { 1, "group", { "daggers" } },
+        Leveling_Hemo = { 3, "solo" },
+        ASSN_MUTILATE = { 1, "raid", { 1329 } }, COMBAT_DAGGERS = { 2, "raid", { "daggers" } }, COMBAT_RAID = { 2, "raid" },
+        PVP_CB_DAGGER = { 1, "pvp", { 14177 } }, PVP_HEMO = { 3, "pvp", { 16511 } }, PVP_MACE = { 2, "pvp", { 13709 } },
+        RAID_COMBAT_DAGGERS = { 2, "raid", { "daggers", "old" } }, RAID_COMBAT_SWORDS = { 2, "raid", { "old" } },
+        RAID_SEAL_FATE = { 1, "raid", { "old" } } },
+    MAGE = { Leveling = { 3, "solo" }, Leveling_AoE = { 3, "solo", { "AoE" } }, Leveling_Arcane = { 1, "solo" },
+        Leveling_Dungeon = { 3, "group" }, Leveling_Fire = { 2, "solo" },
+        ARCANE_RAID = { 1, "raid" }, ELEMENTAL = { 3, "pvp", { 11170 } }, FIRE_RAID = { 2, "raid" }, FROST_AOE = { 3, "farm" },
+        FROST_AP = { 3, "raid", { 12042, "old" } }, FROST_PVP = { 3, "pvp" }, FROST_RAID = { 3, "raid" }, FROST_WC = { 3, "raid", { "old" } },
+        POM_PYRO = { 1, "pvp", { 12043 } } },
+    PRIEST = { Leveling = { 3, "solo" }, Leveling_Healer = { 2, "solo" }, Leveling_HealerDungeon = { 2, "group" },
+        Leveling_ShadowDungeon = { 3, "group" }, Leveling_Smite = { 1, "solo", { 585 } },
+        DISC_PI_SUPPORT = { 1, "raid", { "old" } }, DISC_PVP = { 1, "pvp" }, DISC_RAID = { 1, "raid" }, HOLY_DEEP = { 2, "raid", { "old" } },
+        HOLY_RAID = { 2, "raid" }, SHADOW_FARM = { 3, "farm" }, SHADOW_PVE = { 3, "raid", { "old" } }, SHADOW_PVP = { 3, "pvp", { 15268 } },
+        SHADOW_RAID = { 3, "raid" } },
+    SHAMAN = { Leveling = { 2, "solo" }, Leveling_Caster = { 1, "solo" }, Leveling_CasterDungeon = { 1, "group" },
+        Leveling_Dungeon = { 2, "group" }, Leveling_Healer = { 3, "solo" }, Leveling_HealerDungeon = { 3, "group" },
+        Leveling_Tank = { 2, "group", { "tank" } },
+        ELE_FARM = { 1, "farm" }, ELE_PVE = { 1, "raid", { "old" } }, ELE_PVP = { 1, "pvp" }, ELE_RAID = { 1, "raid" }, ENH_RAID = { 2, "raid" },
+        ENH_STORMSTRIKE = { 2, "raid", { "old" } }, RESTO_DEEP = { 3, "raid", { "old" } }, RESTO_PVP = { 3, "pvp" },
+        RESTO_RAID = { 3, "raid" }, TANK_FARM = { 2, "farm", { "tank" } } },
+    WARLOCK = { Leveling = { 1, "solo" }, Leveling_Demo = { 2, "solo" }, Leveling_Dungeon = { 1, "group" }, Leveling_Fire = { 3, "solo" },
+        AFF_RAID = { 1, "raid" }, DEMO_FARM = { 2, "farm" }, DEMO_PACT_RAID = { 2, "raid" }, DESTRO_RAID = { 3, "raid" },
+        PVE_MD_RUIN = { 2, "raid", { "old" } }, PVP_DEEP_DESTRO = { 3, "pvp", { 17962 } }, PVP_NF_CONFLAG = { 1, "pvp", { 18094 } },
+        PVP_SOUL_LINK = { 2, "pvp", { 19028 } }, RAID_DS_RUIN = { 3, "raid", { "old" } }, RAID_SM_RUIN = { 1, "raid", { "old" } } },
+    HUNTER = { Leveling = { 1, "solo" }, Leveling_Dungeon = { 1, "group" }, Leveling_Melee = { 3, "solo", { "melee" } },
+        Leveling_MeleeDungeon = { 3, "group", { "melee" } },
+        BM_RAID = { 1, "raid" }, MM_RAID = { 2, "raid" }, PVP_MM_UTIL = { 2, "pvp", { "utility" } }, RAID_MM_STANDARD = { 2, "raid", { "old" } },
+        RAID_MM_STARTER = { 2, "raid", { 19290, "old" } }, RAID_SURV_DEEP = { 3, "raid", { "old" } }, SV_RAID = { 3, "raid" } },
+    DRUID = { Leveling = { 2, "solo", { "cat" } }, Leveling_Bear = { 2, "group", { "bear" } }, Leveling_Caster = { 1, "solo" },
+        Leveling_CasterDungeon = { 1, "group" }, Leveling_Dungeon = { 2, "group", { "cat" } }, Leveling_Healer = { 3, "solo" },
+        Leveling_HealerDungeon = { 3, "group" },
+        BALANCE_BOOMKIN = { 1, "raid", { "old" } }, BALANCE_FARM = { 1, "farm", { 16914 } }, BALANCE_PVP = { 1, "pvp" }, BALANCE_RAID = { 1, "raid" },
+        BEAR_RAID = { 2, "raid", { "bear" } }, CAT_RAID = { 2, "raid", { "cat" } }, FERAL_BEAR_TANK = { 2, "raid", { "bear", "old" } },
+        FERAL_CAT_DPS = { 2, "raid", { "cat", "old" } }, FERAL_PVP = { 2, "pvp", { "cat" } }, RESTO_DEEP = { 3, "raid", { "old" } },
+        RESTO_MOONGLOW = { 3, "raid", { 16845 } }, RESTO_PVP = { 3, "pvp" }, RESTO_RAID = { 3, "raid" }, RESTO_REGROWTH = { 3, "raid", { 8936 } } },
+}
+-- the talent trees in English, when the game gives no name
+local TREES = { WARRIOR = { "Arms", "Fury", "Protection" }, PALADIN = { "Holy", "Protection", "Retribution" },
+    ROGUE = { "Assassination", "Combat", "Subtlety" }, MAGE = { "Arcane", "Fire", "Frost" }, PRIEST = { "Discipline", "Holy", "Shadow" },
+    SHAMAN = { "Elemental", "Enhancement", "Restoration" }, WARLOCK = { "Affliction", "Demonology", "Destruction" },
+    HUNTER = { "Beast Mastery", "Marksmanship", "Survival" }, DRUID = { "Balance", "Feral", "Restoration" } }
+local VARIANT_KEY = { old = "Gear old profile", ["two-hander"] = "Gear two-hander", ["dual wield"] = "Gear dual wield",
+    daggers = "Gear daggers", AoE = "Gear AoE", tank = "Gear tank", melee = "Gear melee", utility = "Gear utility",
+    cat = "Gear cat", bear = "Gear bear" }
+local function SpellLabel(id)
+    local n = C_Spell and C_Spell.GetSpellName and P(C_Spell.GetSpellName, id)
+    if type(n) ~= "string" and GetSpellInfo then n = P(GetSpellInfo, id) end
+    return type(n) == "string" and n ~= "" and n or nil
+end
+-- the name of a profile of the player's class; also its sort order (tree, situation, plain before variants,
+-- the old profiles last)
+local function ProfileName(cls, key, fallback)
+    local m = NAMES[cls] and NAMES[cls][key]
+    if not m then return T(fallback or key), 99 end
+    local tree = TreeName(m[1]) or (TREES[cls] and TREES[cls][m[1]]) or "?"
+    local text = tree .. " - " .. T(CTX_LABEL[m[2]])
+    local vars, old = {}, false
+    for _, v in ipairs(m[3] or {}) do
+        if v == "old" then old = true
+        elseif type(v) == "number" then vars[#vars + 1] = SpellLabel(v) or nil
+        elseif VARIANT_KEY[v] then vars[#vars + 1] = T(VARIANT_KEY[v]) end
+    end
+    if old then vars[#vars + 1] = T(VARIANT_KEY.old) end
+    if #vars > 0 then text = text .. " (" .. table.concat(vars, ", ") .. ")" end
+    local order = m[1] * 100 + (CTX_ORDER[m[2]] or 9) * 10 + (old and 5 or 0) + ((#vars > 0) and 1 or 0)
+    return text, order
+end
+G.ProfileName = ProfileName
+---------------------------------------------------------------------------------------------------------------
+-- the player's own profiles (gear.custom): a name and weights, made from a profile then changed stat by stat
+---------------------------------------------------------------------------------------------------------------
+local function Customs()
+    local g = C()
+    if type(g.custom) ~= "table" then g.custom = {} end
+    return g.custom
+end
+function G.CustomList()
+    local out, cls = {}, Class()
+    for id, p in pairs(Customs()) do
+        if type(p) == "table" and p.class == cls then out[#out + 1] = { id = id, p = p } end
+    end
+    table.sort(out, function(a, b) return (a.p.name or "") < (b.p.name or "") end)
+    return out
+end
+function G.Custom()
+    local chosen = C().profile
+    local id = type(chosen) == "string" and chosen:match("^p:(.+)$")
+    local p = id and Customs()[id]
+    if type(p) == "table" and p.class == Class() then return p, id end
+    return nil
+end
+-- every stat the class's profiles weigh (and what a profile of the player's has), sorted by name
+function G.CustomStats()
     local d = Data()
+    local set = {}
+    for _, w in pairs(d and d.w or {}) do for k in pairs(w) do set[k] = true end end
+    for _, curve in pairs(d and d.c or {}) do
+        for _, kf in ipairs(curve) do for k in pairs(kf[2] or {}) do set[k] = true end end
+    end
+    local p = G.Custom()
+    for k in pairs(p and p.w or {}) do set[k] = true end
+    local out = {}
+    for k in pairs(set) do out[#out + 1] = k end
+    table.sort(out, function(a, b) return G.StatName(a) < G.StatName(b) end)
+    return out
+end
+-- a new profile of the player's, from the one in use (its weights at the current level), chosen at once
+function G.NewCustom()
+    local cur = G.Profile()
+    local cls = Class()
+    if not cur or not cls then return nil end
+    local list = Customs()
+    local n, id = 1, nil
+    repeat id = "c" .. n; n = n + 1 until not list[id]
+    local count = #G.CustomList() + 1
+    local w = {}
+    for k, v in pairs(cur.weights or {}) do if v and v ~= 0 then w[k] = math.floor(v * 100 + 0.5) / 100 end end
+    local base = cur.key and cur.key:match("^%a:(.+)$") or nil
+    if cur.custom then base = cur.base end
+    list[id] = { name = string.format(T("My profile %d"), count), class = cls, base = base, w = w }
+    C().profile = "p:" .. id
+    G.Changed()
+    return id
+end
+function G.DeleteCustom(id)
+    if not id then return end
+    Customs()[id] = nil
+    if C().profile == "p:" .. id then C().profile = "auto" end
+    G.Changed()
+end
+-- every profile of the class for the options: { value, label, literal }
+function G.Profiles()
+    local d, cls = Data()
     local out = { { "auto", T("Automatic (talents and level)") } }
+    for _, e in ipairs(G.CustomList()) do out[#out + 1] = { "p:" .. e.id, e.p.name or "?", true } end
     if not d then return out end
-    local lv, top = {}, {}
+    local list = {}
     for role, name in pairs(d.roles or {}) do
-        if d.c and d.c[role] then lv[#lv + 1] = { "c:" .. role, T(name) } end
+        if d.c and d.c[role] then
+            local label, order = ProfileName(cls, role, name)
+            list[#list + 1] = { "c:" .. role, label, true, order = order }
+        end
     end
     for key, name in pairs(d.n or {}) do
-        if d.w and d.w[key] then top[#top + 1] = { "w:" .. key, T(name) } end
+        if d.w and d.w[key] then
+            local label, order = ProfileName(cls, key, name)
+            list[#list + 1] = { "w:" .. key, label, true, order = order }
+        end
     end
-    table.sort(lv, function(a, b) return a[2] < b[2] end)
-    table.sort(top, function(a, b) return a[2] < b[2] end)
-    for _, e in ipairs(lv) do out[#out + 1] = e end
-    for _, e in ipairs(top) do out[#out + 1] = e end
+    table.sort(list, function(a, b) if a.order ~= b.order then return a.order < b.order end return a[2] < b[2] end)
+    for _, e in ipairs(list) do out[#out + 1] = e end
     return out
 end
 -- the curve at a level: linear between keyframes, flat outside, a stat missing from a keyframe is 0
@@ -145,6 +298,15 @@ function G.Profile()
     local level = Level()
     local key
     local chosen = C().profile
+    -- one of the player's own profiles: its weights as they are
+    local own, ownId = G.Custom()
+    if own then
+        local weights = {}
+        for s2, v in pairs(own.w or {}) do if type(v) == "number" then weights[s2] = v end end
+        current = { key = "p:" .. ownId, label = own.name or "?", weights = weights, role = RoleOf(own.base or "", cls),
+            class = cls, auto = false, custom = true, base = own.base }
+        return current
+    end
     if type(chosen) == "string" and chosen ~= "auto" then
         local kind, k = chosen:match("^(%a):(.+)$")
         if (kind == "w" and d.w[k]) or (kind == "c" and d.c[k]) then key = chosen end
@@ -173,10 +335,10 @@ function G.Profile()
     if kind == "w" then
         weights = {}
         for s, v in pairs(d.w[k]) do weights[s] = v end
-        label = T(d.n[k] or k)
+        label = ProfileName(cls, k, d.n[k])
     else
         weights = Curve(d.c[k], level)
-        label = T((d.roles and d.roles[k]) or k)
+        label = ProfileName(cls, k, d.roles and d.roles[k])
     end
     current = { key = key, label = label, weights = weights, role = RoleOf(k, cls), class = cls,
         auto = not (type(chosen) == "string" and chosen ~= "auto") }
@@ -227,6 +389,17 @@ local function Info(link)
 end
 local RANGED_LOC = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 local CASTERS = { MAGE = true, WARLOCK = true, PRIEST = true }
+-- stats the items give in percent (chances), and the weapon's damage per second
+local PERCENT_STATS = { ITEM_MOD_PARRY_RATING_SHORT = true, ITEM_MOD_DODGE_RATING_SHORT = true, ITEM_MOD_BLOCK_RATING_SHORT = true,
+    ITEM_MOD_HIT_RATING_SHORT = true, ITEM_MOD_HIT_SPELL_RATING_SHORT = true, ITEM_MOD_CRIT_RATING_SHORT = true,
+    ITEM_MOD_SPELL_CRIT_RATING_SHORT = true }
+local DPS_STATS = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = true, MSC_WEAPON_DPS_MELEE = true, MSC_WEAPON_DPS_OH = true }
+-- what one unit of a weight is: 1 % of a chance, 1 DPS of the weapon, else one point
+function G.StatUnit(k)
+    if PERCENT_STATS[k] then return T("per 1 %") end
+    if DPS_STATS[k] then return T("per 1 DPS") end
+    return T("per point")
+end
 -- the score of an item's stats; slot: 16 main hand, 17 off hand, 18 ranged (weapon DPS weights)
 local function ScoreOf(stats, w, slot, equipLoc, prof)
     if not stats then return 0 end
@@ -682,7 +855,20 @@ function G.LayoutPanel(f, width, height)
     local rx = pad + cw + gap
     local rw = width - rx - pad
     local prof = G.Profile()
-    local Text, TextDone = Pool(f, "texts", function() return FS(f, 12) end)
+    local RawText, TextDone = Pool(f, "texts", function() return FS(f, 12) end)
+    -- pooled strings come back in a fresh state (one-line, left, auto width) whatever they were last time
+    local function Text()
+        local t = RawText()
+        t:SetWordWrap(false)
+        t:SetJustifyH("LEFT")
+        t:SetJustifyV("TOP")
+        return t
+    end
+    local function Height(t, size)
+        local h = t:GetStringHeight()
+        if type(h) ~= "number" or h < size then h = size end
+        return math.ceil(h)
+    end
     local Bar, BarDone = Pool(f, "bars", function()
         local t = f:CreateTexture(nil, "ARTWORK")
         t:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -703,25 +889,32 @@ function G.LayoutPanel(f, width, height)
         line:SetSize(w, 1)
         return y + 20
     end
+    -- a label and its value on one row: the value takes the room it needs on the right, the label the rest
+    -- and goes on a second line when it is too long (never cut)
     local function Line(left, right, x, y, w, size, lr, lg, lb, rr, rg, rb)
+        size = size or 12
+        local rightW, b = 0, nil
+        if right then
+            b = Text()
+            ns.SetFont(b, size, "")
+            b:SetTextColor(rr or 1, rg or 1, rb or 1)
+            b:SetJustifyH("RIGHT")
+            b:SetWidth(w)
+            b:SetText(right)
+            rightW = math.min(math.ceil(b:GetStringWidth() or 60) + 2, math.floor(w * 0.6))
+            b:SetWidth(rightW)
+            b:ClearAllPoints()
+            b:SetPoint("TOPRIGHT", f, "TOPLEFT", x + w, -y)
+        end
         local a = Text()
-        ns.SetFont(a, size or 12, "")
+        ns.SetFont(a, size, "")
         a:SetTextColor(lr or 0.80, lg or 0.78, lb or 0.72)
+        a:SetWordWrap(true)
+        a:SetWidth(right and (w - rightW - 8) or w)
         a:SetText(left or "")
         a:ClearAllPoints()
         a:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
-        a:SetWidth(right and (w - 70) or w)
-        if right then
-            local b = Text()
-            ns.SetFont(b, size or 12, "")
-            b:SetTextColor(rr or 1, rg or 1, rb or 1)
-            b:SetJustifyH("RIGHT")
-            b:SetText(right)
-            b:ClearAllPoints()
-            b:SetPoint("TOPRIGHT", f, "TOPLEFT", x + w, -y)
-            b:SetWidth(90)
-        end
-        return y + (size or 12) + 5
+        return y + Height(a, size) + 5, a, b
     end
     if not prof then
         Line(T("The gear judge has no data for your class."), nil, pad, pad, width - 2 * pad)
@@ -763,7 +956,18 @@ function G.LayoutPanel(f, width, height)
     -- right column: the weights, highest first, with what each stat does
     local ry = pad
     ry = Title(T("Stat weights"), rx, ry, rw)
-    ry = Line(T("Score per point of each stat, highest first."), nil, rx, ry, rw, 10, 0.6, 0.6, 0.56) + 2
+    -- the unit of each weight is the one written on the items: 1 % for the chances (classic items give them
+    -- in percent), 1 for the weapon's damage per second, 1 point for everything else
+    local lead = Text()
+    ns.SetFont(lead, 10, "")
+    lead:SetTextColor(0.6, 0.6, 0.56)
+    lead:SetWordWrap(true)
+    lead:SetJustifyH("LEFT")
+    lead:SetText(T("Stat weights units note"))
+    lead:ClearAllPoints()
+    lead:SetPoint("TOPLEFT", f, "TOPLEFT", rx, -ry)
+    lead:SetWidth(rw)
+    ry = ry + math.max(12, math.ceil(lead:GetStringHeight() or 12)) + 6
     local list = {}
     local maxW = 0
     for k, v in pairs(prof.weights) do
@@ -774,27 +978,42 @@ function G.LayoutPanel(f, width, height)
     end
     table.sort(list, function(a, b) return a.v > b.v end)
     local D = ns.GearData
-    local rowH = 30
-    local fit = math.max(1, math.floor((height - ry - pad) / rowH))
-    for i = 1, math.min(#list, fit) do
+    -- each row: name and weight, the full description under it (wrapped, never cut), then the bar; rows
+    -- that would go past the bottom of the panel are left out whole
+    local bottom = height - pad
+    for i = 1, #list do
         local e = list[i]
-        local y0 = ry + (i - 1) * rowH
-        Line(StatName(e.k), string.format("%.2f", e.v), rx, y0, rw, 12, 0.92, 0.9, 0.84, ar, ag, ab)
+        local unit = (PERCENT_STATS[e.k] and T("per 1 %")) or (DPS_STATS[e.k] and T("per 1 DPS")) or T("per point")
+        local y, name, value = Line(StatName(e.k), string.format("%.2f", e.v) .. "  |cff8a8a84" .. unit .. "|r", rx, ry, rw, 12, 0.92, 0.9, 0.84, ar, ag, ab)
+        y = y - 3
         local desc = D and D.statDesc and D.statDesc[e.k]
+        local dfs
         if desc then
-            local dfs = Text()
-            ns.SetFont(dfs, 9, "")
-            dfs:SetTextColor(0.55, 0.55, 0.52)
+            dfs = Text()
+            ns.SetFont(dfs, 10, "")
+            dfs:SetTextColor(0.58, 0.58, 0.54)
+            dfs:SetWordWrap(true)
+            dfs:SetWidth(rw)
             dfs:SetText(T(desc))
             dfs:ClearAllPoints()
-            dfs:SetPoint("TOPLEFT", f, "TOPLEFT", rx, -(y0 + 14))
-            dfs:SetWidth(rw)
+            dfs:SetPoint("TOPLEFT", f, "TOPLEFT", rx, -y)
+            y = y + Height(dfs, 10) + 3
         end
         local bar = Bar()
         bar:SetVertexColor(ar, ag, ab, 0.55)
         bar:ClearAllPoints()
-        bar:SetPoint("TOPLEFT", f, "TOPLEFT", rx, -(y0 + 25))
+        bar:SetPoint("TOPLEFT", f, "TOPLEFT", rx, -y)
         bar:SetSize(math.max(2, rw * e.v / maxW), 2)
+        y = y + 9
+        if y > bottom and i > 1 then
+            -- no room: this row goes (its strings and bar are hidden; the next layout shows them again)
+            name:Hide()
+            if value then value:Hide() end
+            if dfs then dfs:Hide() end
+            bar:Hide()
+            break
+        end
+        ry = y
     end
     TextDone(); BarDone()
 end

@@ -5,7 +5,7 @@ A("enUS", {
     ["Click casting note"] = "Choose what a click does over a member of the game's group and raid frames: a spell (cast on that member), Target or the member menu. \"Game default\" keeps the game's own action. Changes made in combat apply when the fight ends.",
     ["Hover keys note"] = "Keys that cast a spell on the member under the mouse, only while the mouse is over a group or raid frame (elsewhere the key keeps its usual binding). Click a key button, then press the key (with Shift, Ctrl or Alt if you want).",
     ["Missing buffs note"] = "An icon on each member who lacks a buff you can cast (Power Word: Fortitude, Arcane Intellect, Mark of the Wild, one of your blessings...), with every rank and the group versions counted.",
-    ["Nameplate distance note"] = "The game gives no exact distance: it is read from the range of your own spells and the game's interaction distances (10, 11 and 28 yards), so it shows a range like \"20-30 yd\".",
+    ["Nameplate distance note"] = "The game gives no addon the exact distance of an enemy: it is read from the range of your spells and items and from the game's interaction distances, so it shows a range like \"18-27 m\" (in the unit chosen on the Waypoints page). In combat the game allows only your spells, so the ranges are wider. Exact only for your group members outside instances.",
     ["Interrupt note"] = "For the classes with an interrupt (Kick, Pummel, Shield Bash, Counterspell, Earth Shock, Silence, Feral Charge). The interrupt bar shows the cast of your focus (or target) with the time before your interrupt is ready, and a white mark where it becomes ready during the cast.",
     ["Interrupt bar note"] = "It shows only while your focus (or your target) casts a spell you can interrupt; in Unlock and move and in the simulation a sample cast runs again and again.",
     ["Quest help note"] = "Accept and turn in work at quest givers and in their dialogue window; a quest with several rewards to choose from waits for your choice. Messages go to your group's chat.",
@@ -39,7 +39,7 @@ A("frFR", {
     ["Distance"] = "Distance",
     ["Distance to the target"] = "Distance de la cible",
     ["Distance to the focus"] = "Distance de la focalisation",
-    ["Nameplate distance note"] = "Le jeu ne donne pas de distance exacte : elle est lue d'après la portée de tes propres sorts et les distances d'interaction du jeu (10, 11 et 28 m) : elle s'affiche donc en tranche, comme « 20-30 m ».",
+    ["Nameplate distance note"] = "Le jeu ne donne à aucun addon la distance exacte d'un ennemi : elle est lue d'après la portée de tes sorts et objets et les distances d'interaction du jeu, et s'affiche donc en tranche, comme « 18-27 m » (dans l'unité choisie sur la page Repères). En combat, le jeu n'autorise que tes sorts : les tranches sont plus larges. Exacte seulement pour les membres de ton groupe hors instance.",
     ["yd"] = "m",
     ["Interrupt"] = "Interruption",
     ["Interrupt bar"] = "Barre d'interruption",
@@ -83,3 +83,31 @@ A("frFR", {
     ["Quest help note"] = "Accepter et rendre se font chez les donneurs de quêtes et dans leur fenêtre de dialogue ; une quête avec plusieurs récompenses au choix attend ton choix. Les messages vont dans le canal de ton groupe.",
     ["complete"] = "terminée",
 })
+do
+    local KEYS = { "Enemy nameplates in threat colours", "You have aggro", "Losing aggro", "No aggro",
+        "Nameplate: you have aggro", "Nameplate: losing aggro", "Nameplate: no aggro" }
+    local T = {
+        frFR = { "Barres de nom ennemies aux couleurs de la menace", "Tu as l'aggro", "Tu perds l'aggro", "Pas d'aggro",
+            "Barre de nom : tu as l'aggro", "Barre de nom : tu perds l'aggro", "Barre de nom : pas d'aggro" },
+        deDE = { "Feindliche Namensplaketten in Bedrohungsfarben", "Du hast Aggro", "Aggro geht verloren", "Keine Aggro",
+            "Namensplakette: du hast Aggro", "Namensplakette: Aggro geht verloren", "Namensplakette: keine Aggro" },
+        esES = { "Placas de nombre enemigas con colores de amenaza", "Tienes el aggro", "Pierdes el aggro", "Sin aggro",
+            "Placa de nombre: tienes el aggro", "Placa de nombre: pierdes el aggro", "Placa de nombre: sin aggro" },
+        zhCN = { "敌方姓名板显示仇恨颜色", "你获得仇恨", "正在失去仇恨", "没有仇恨",
+            "姓名板：你获得仇恨", "姓名板：正在失去仇恨", "姓名板：没有仇恨" },
+        koKR = { "적 이름표를 위협 수준 색상으로", "어그로 획득", "어그로 잃는 중", "어그로 없음",
+            "이름표: 어그로 획득", "이름표: 어그로 잃는 중", "이름표: 어그로 없음" },
+        ruRU = { "Вражеские индикаторы в цветах угрозы", "Агро на тебе", "Агро уходит", "Нет агро",
+            "Индикатор: агро на тебе", "Индикатор: агро уходит", "Индикатор: нет агро" },
+        jaJP = { "敵のネームプレートを脅威の色で", "ヘイトを取っている", "ヘイトを失いつつある", "ヘイトなし",
+            "ネームプレート：ヘイトを取っている", "ネームプレート：ヘイトを失いつつある", "ネームプレート：ヘイトなし" },
+        arAR = { "لوحات أسماء الأعداء بألوان التهديد", "العدو يستهدفك", "تفقد الاستهداف", "لا استهداف",
+            "لوحة الاسم: العدو يستهدفك", "لوحة الاسم: تفقد الاستهداف", "لوحة الاسم: لا استهداف" },
+    }
+    for lang, list in pairs(T) do
+        assert(#list == #KEYS, "plate threat " .. lang)
+        local t = {}
+        for i, k in ipairs(KEYS) do t[k] = list[i] end
+        A(lang, t)
+    end
+end

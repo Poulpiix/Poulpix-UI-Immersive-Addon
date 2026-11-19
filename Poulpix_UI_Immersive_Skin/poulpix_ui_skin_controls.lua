@@ -667,6 +667,13 @@ local function DressEdit(e)
     local mate = H.RowMate and H.RowMate(e)
     if mate then
         local et, eb, mt, mb = Call(e, "GetTop"), Call(e, "GetBottom"), Call(mate, "GetTop"), Call(mate, "GetBottom")
+        -- a mate whose border is drawn outside its frame (icon buttons dressed as slots, like the bag window's
+        -- sort, lists... buttons): the box lines up with that border, not with the frame
+        local md = decor[mate]
+        local edge = md and md.edge
+        if type(edge) == "table" and (edge.outset or 0) > 0 and mt and mb then
+            mt, mb = mt + edge.outset, mb - edge.outset
+        end
         local es, ms = Call(e, "GetEffectiveScale"), Call(mate, "GetEffectiveScale")
         if et and eb and mt and mb and es and ms and es > 0 then
             local k = ms / es
@@ -689,8 +696,16 @@ local function DressEdit(e)
     local on = ThemeOn("win")
     ShowDecor(d, on)
     if not on then return end
+    -- the box's own name is left out of its textures' names: in a money field ("...BidPriceGold") every
+    -- texture is called "...GoldLeft", "...GoldMiddle", and the word gold kept the game's border inside ours
+    local own = Call(e, "GetName")
+    own = type(own) == "string" and own:lower() or nil
     for _, t in ipairs(Textures(e)) do
         local k = Key(t)
+        if own then
+            local a, b = k:find(own, 1, true)
+            if a then k = k:sub(1, a - 1) .. k:sub(b + 1) end
+        end
         local layer = Call(t, "GetDrawLayer")
         if not Has(k, { "icon", "coin", "money", "gold", "silver", "copper" })
             and (layer == "BACKGROUND" or Has(k, { "left", "right", "middle", "mid" })) then Fade(t) end

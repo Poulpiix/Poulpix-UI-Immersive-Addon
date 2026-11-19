@@ -8,7 +8,13 @@ local TOOLTIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "Shoppin
     "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "FriendsTooltip", "WorldMapTooltip", "GameNoHeaderTooltip",
     "SmallTextTooltip", "NamePlateTooltip", "QuestScrollFrameStoryTooltip", "SettingsTooltip",
     -- the tooltip of the addon buttons made with LibDBIcon (Questie and most addons of the minimap bag)
-    "LibDBIconTooltip" }
+    "LibDBIconTooltip",
+    -- the bubble of the group finder's eye on the minimap (In the list, requests waiting...)
+    "QueueStatusFrame",
+    -- the notice of a layer change ("The world around you will be refreshed in 3 minutes...")
+    "ShardTransferImminentFrame" }
+-- frames drawn like a tooltip with their own border and background pieces (not a tooltip's nine-slice)
+local TIP_LIKE = { QueueStatusFrame = true, ShardTransferImminentFrame = true }
 local tipHooked = {}
 function H.TooltipPlate(t, d)
     if not d.plate then return end
@@ -107,6 +113,15 @@ local function DressTooltip(t)
     if on then
         Fade(Region(t, "NineSlice"), "tip")
         if t.SetBackdrop then pcall(t.SetBackdrop, t, nil) end
+        -- not a game tooltip but a frame drawn like one: its own border and background pieces go too
+        local tn = Call(t, "GetName")
+        if type(tn) == "string" and TIP_LIKE[tn] then
+            Fade(Region(t, "Border"), "tip")
+            local glow = rawget(t, "glow")
+            for _, r in ipairs(Pack(t, "GetRegions")) do
+                if TypeOf(r) == "Texture" and not ours[r] and r ~= glow and Call(r, "GetDrawLayer") ~= "HIGHLIGHT" then Fade(r, "tip") end
+            end
+        end
         d.bg:SetVertexColor(0.03, 0.03, 0.03, 0.92)
         local ar, ag, ab = Accent()
         d.top:SetVertexColor(ar, ag, ab, 0.55)
@@ -123,6 +138,11 @@ local function DressTooltip(t)
     ShowDecor(d, on)
     pcall(H.TipPadding, t, on)
     H.TooltipPlate(t, d)
+    -- a tooltip opened from a link (ItemRefTooltip) has a close button: the addon's small square cross
+    local cb = rawget(t, "CloseButton")
+    local nm = Call(t, "GetName")
+    if not cb and type(nm) == "string" then cb = rawget(_G, nm:gsub("Tooltip$", "") .. "CloseButton") or rawget(_G, nm .. "CloseButton") end
+    if type(cb) == "table" and SK.DressClose then pcall(SK.DressClose, cb) end
 end
 local cursorGuard = false
 local CURSOR_KEEP = { ANCHOR_NONE = true, ANCHOR_PRESERVE = true, ANCHOR_CURSOR = true, ANCHOR_CURSOR_RIGHT = true,

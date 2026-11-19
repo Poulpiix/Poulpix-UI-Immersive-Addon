@@ -4,6 +4,8 @@ local Bags = {}
 ns.Bags = Bags
 local BAG_IDS = { 0, 1, 2, 3, 4 }
 local REAGENT_ID = 5
+-- the key ring (classic): a container of its own, only for keys and a few important items
+local KEYRING_ID = rawget(_G, "KEYRING_CONTAINER") or -2
 local PAD, TOP, FOOT = 10, 58, 26
 local TEMPLATE_SIZE = 37
 local HEAD_H = 18
@@ -179,8 +181,10 @@ local function Instant(id)
     if not ok then return nil end
     return classID, equipLoc, subID
 end
-local CAT_ORDER = { "new", "equipment", "consumable", "quest", "tradegoods", "recipe", "gems", "bags", "keys", "other", "junk" }
+local CAT_ORDER = { "new", "equipment", "consumable", "quest", "tradegoods", "recipe", "gems", "bags", "keys", "other", "junk",
+    "questdone" }
 local CAT_LABEL = { new = "New items", equipment = "Equipment", consumable = "Consumables", quest = "Quest items",
+    questdone = "Quest items no longer needed",
     tradegoods = "Trade goods", recipe = "Recipes", gems = "Gems and enhancements", bags = "Containers", keys = "Keys",
     other = "Other", junk = "Junk" }
 local function Classify(e)
@@ -192,7 +196,11 @@ local function Classify(e)
         return "junk"
     end
     local classID, equipLoc = e.class, e.equipLoc
-    if e.quest or classID == 12 then return "quest" end
+    if e.quest or classID == 12 then
+        -- a quest item whose quest is over (poulpix_ui_questdone.lua): its own section, at the bottom with the junk
+        if e.bag and e.slot and not e.cached and ns.QuestDone_Is and ns.QuestDone_Is(e.bag, e.slot) then return "questdone" end
+        return "quest"
+    end
     if (classID == 2 or classID == 4) and not NO_ILVL[equipLoc or ""] then return "equipment" end
     if classID == 0 then return "consumable" end
     if classID == 7 or classID == 5 then return "tradegoods" end
@@ -360,6 +368,7 @@ local function ContainersOf(V)
     local list = {}
     for _, id in ipairs(BAG_IDS) do list[#list + 1] = { id = id, kind = "bag" } end
     list[#list + 1] = { id = REAGENT_ID, kind = "reagent" }
+    if NumSlots(KEYRING_ID) > 0 then list[#list + 1] = { id = KEYRING_ID, kind = "keyring" } end
     return list
 end
 local function Precreate(V)
@@ -695,6 +704,34 @@ local function Header(V, i)
         if ok and type(r) == "number" then ar, ag, ab = r, g, b end
     end
     h:SetTextColor(ar, ag, ab)
+    -- the whole title line is a button: a click folds the section (its items hidden), another unfolds it; the
+    -- arrow points down when open, right when folded
+    local btn = CreateFrame("Button", nil, V.F)
+    btn:SetHeight(HEAD_H)
+    btn.arrow = btn:CreateTexture(nil, "OVERLAY")
+    btn.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+    btn.arrow:SetSize(10, 10)
+    btn.arrow:SetPoint("LEFT", btn, "LEFT", 1, 0)
+    btn.arrow:SetVertexColor(ar, ag, ab)
+    btn.hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    btn.hl:SetAllPoints(btn)
+    btn.hl:SetColorTexture(ar, ag, ab, 0.08)
+    btn:SetScript("OnClick", function(self)
+        local db = DB()
+        if not (db and self.key) then return end
+        db.collapsed = db.collapsed or {}
+        db.collapsed[self.key] = (not db.collapsed[self.key]) or nil
+        if V.Relayout then V.Relayout() end
+    end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local db = DB()
+        GameTooltip:SetText(T((db and db.collapsed and db.collapsed[self.key]) and "Click to unfold" or "Click to fold"))
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:Hide()
+    h.btn = btn
     V.headers[i] = h
     return h
 end
@@ -744,6 +781,12 @@ local function Layout(V)
     local F = V.F
     if not F then return end
     V.layoutPending = false
+    -- the top of the window stays where it is when its height changes (a section folded, items added): noted
+    -- here, put back once the new size is set
+    local keepL, keepT
+    if F:IsShown() and not V.moving and F:GetNumPoints() > 0 and not (InCombatLockdown() and F:IsProtected()) then
+        keepL, keepT = F:GetLeft(), F:GetTop()
+    end
     local db = DB()
     local cols = math.max(4, math.min(24, math.floor((V.kind == "bank" and db.bankColumns or db.columns) or 10)))
     local size = math.max(24, math.min(56, db.size or TEMPLATE_SIZE))
@@ -751,40 +794,90 @@ local function Layout(V)
     local sc = size / TEMPLATE_SIZE
     local y = TOP
     local used, hi = {}, 0
+    -- the list view was taken out of the options: a bag still set to it shows the categories
+    if db.view == "list" then db.view = "category" end
+    local listMode = false
+    local rowH = math.max(16, math.min(32, db.listRow or 22))
+    local listW = math.max(220, math.min(520, db.listWidth or 320))
+    local headW = cols * size + (cols - 1) * gap
+    -- the sections flow into more columns rather than going past the bottom of the screen (the list view of a
+    -- full bag is far taller than the screen): a column ends where the window would leave the screen, the next
+    -- one starts at the top, to its right. Not in the grid view (one block).
+    local COL_GAP = 16
+    local colW = listMode and math.max(headW, listW) or headW
+    local cx, ncol, maxY = PAD, 1, TOP
+    local limitY = math.huge
+    if db.view ~= "grid" then
+        local fs = F:GetEffectiveScale() or 1
+        local screenH = (UIParent:GetHeight() or 768) * (UIParent:GetEffectiveScale() or 1) / fs
+        local top = keepT or F:GetTop() or screenH
+        if type(top) ~= "number" or top > screenH then top = screenH end
+        limitY = math.max(300, top - 12 - FOOT - (size + gap + 6))
+    end
+    local function Room(h)
+        if y + h > limitY and y > TOP then
+            if y > maxY then maxY = y end
+            cx = cx + colW + COL_GAP
+            ncol = ncol + 1
+            y = TOP
+        end
+    end
     local function Grid(list)
         for i, e in ipairs(list) do
             local b = e.b
             local col = (i - 1) % cols
-            local row = math.floor((i - 1) / cols)
+            if col == 0 then
+                if i > 1 then y = y + size + gap end
+                Room(size + gap)
+            end
             b:SetScale(sc)
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", F, "TOPLEFT", (PAD + col * (size + gap)) / sc, -(y + row * (size + gap)) / sc)
+            b:SetPoint("TOPLEFT", F, "TOPLEFT", (cx + col * (size + gap)) / sc, -y / sc)
             b:Show()
             used[b] = true
         end
-        if #list > 0 then y = y + math.ceil(#list / cols) * (size + gap) end
+        if #list > 0 then y = y + size + gap end
     end
-    local function Head(text)
+    V.Relayout = V.Relayout or function()
+        Layout(V)
+        if V.Flush then V.Flush() end
+    end
+    db.collapsed = db.collapsed or {}
+    -- a section title; with a key, it folds and unfolds that section (true when folded: nothing to lay out). A
+    -- title is never left alone at the bottom of a column: it goes with its first row.
+    local function Head(text, key)
         hi = hi + 1
         local h = Header(V, hi)
+        local folded = key and db.collapsed[V.kind .. ":" .. key] or false
+        Room(HEAD_H + (folded and 0 or (listMode and rowH + 2 or size + gap)))
         h:ClearAllPoints()
-        h:SetPoint("TOPLEFT", F, "TOPLEFT", PAD + 2, -(y + 3))
+        h:SetPoint("TOPLEFT", F, "TOPLEFT", cx + 2 + (key and 14 or 0), -(y + 3))
         h:SetText(text)
         h:Show()
+        local btn = h.btn
+        if key then
+            btn.key = V.kind .. ":" .. key
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", F, "TOPLEFT", cx, -y)
+            btn:SetWidth(math.max(120, colW))
+            btn.arrow:SetRotation(folded and 0 or -math.pi / 2)
+            btn:Show()
+        else
+            btn:Hide()
+        end
         y = y + HEAD_H
+        return folded
     end
-    local listMode = db.view == "list"
-    local rowH = math.max(16, math.min(32, db.listRow or 22))
-    local listW = math.max(220, math.min(520, db.listWidth or 320))
     V.rowTexts = V.rowTexts or {}
     local ri = 0
     local function Rows(list)
         local rsc = rowH / TEMPLATE_SIZE
         for _, e in ipairs(list) do
             local b = e.b
+            Room(rowH + 2)
             b:SetScale(rsc)
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", F, "TOPLEFT", PAD / rsc, -y / rsc)
+            b:SetPoint("TOPLEFT", F, "TOPLEFT", cx / rsc, -y / rsc)
             b:Show()
             used[b] = true
             ri = ri + 1
@@ -816,10 +909,10 @@ local function Layout(V)
             end
             r.price:SetText(price > 0 and Coins(price) or "")
             r.name:ClearAllPoints()
-            r.name:SetPoint("LEFT", F, "TOPLEFT", PAD + rowH + 6, -(y + rowH / 2))
-            r.name:SetPoint("RIGHT", F, "TOPLEFT", PAD + listW - 90, -(y + rowH / 2))
+            r.name:SetPoint("LEFT", F, "TOPLEFT", cx + rowH + 6, -(y + rowH / 2))
+            r.name:SetPoint("RIGHT", F, "TOPLEFT", cx + listW - 90, -(y + rowH / 2))
             r.price:ClearAllPoints()
-            r.price:SetPoint("RIGHT", F, "TOPLEFT", PAD + listW, -(y + rowH / 2))
+            r.price:SetPoint("RIGHT", F, "TOPLEFT", cx + listW, -(y + rowH / 2))
             r.name:Show()
             r.price:Show()
             y = y + rowH + 2
@@ -828,10 +921,30 @@ local function Layout(V)
     local entries = V.viewChar and CachedEntries(V, V.viewChar) or LiveEntries(V)
     if V.layoutPending then return end
     for _, e in ipairs(entries) do local pf = rawget(e.b, "puiFree") if pf then pf:Hide() end end
+    -- the key ring: its own section at the very bottom, its keys then its free slots (one stack you can drop
+    -- a key on)
+    local function KeyRing(keys, free)
+        if #keys == 0 and #free == 0 then return end
+        SortEntries(keys)
+        local list = {}
+        for _, e in ipairs(keys) do list[#list + 1] = e end
+        if #free > 0 then
+            local e = free[1]
+            e.b.puiFree:SetText(#free)
+            e.b.puiFree:SetTextColor(0.95, 0.8, 0.35)
+            e.b.puiFree:Show()
+            list[#list + 1] = e
+        end
+        if Head(T("Keyring") .. "  |cff8a8a84" .. #keys .. "|r", "keyring") then return end
+        if listMode then Rows(keys); if #free > 0 then Grid({ list[#list] }) end else Grid(list) end
+    end
     if db.view ~= "grid" then
         local groups, empties = {}, { bag = {}, reagent = {} }
+        local keys, keyFree = {}, {}
         for _, e in ipairs(entries) do
-            if e.empty then
+            if e.kind == "keyring" then
+                if e.empty then keyFree[#keyFree + 1] = e else keys[#keys + 1] = e end
+            elseif e.empty then
                 local list = empties[e.kind] or empties.bag
                 list[#list + 1] = e
             else
@@ -844,8 +957,9 @@ local function Layout(V)
             local list = groups[c]
             if list and #list > 0 then
                 SortEntries(list)
-                Head(T(CAT_LABEL[c]) .. "  |cff8a8a84" .. #list .. "|r")
-                if listMode then Rows(list) else Grid(list) end
+                if not Head(T(CAT_LABEL[c]) .. "  |cff8a8a84" .. #list .. "|r", c) then
+                    if listMode then Rows(list) else Grid(list) end
+                end
             end
         end
         local stack = {}
@@ -860,25 +974,31 @@ local function Layout(V)
             end
         end
         if #stack > 0 then
-            Head(T("Empty slots"))
-            Grid(stack)
+            if not Head(T("Empty slots"), "empty") then Grid(stack) end
         end
+        KeyRing(keys, keyFree)
     else
-        local main, reagent = {}, {}
+        local main, reagent, ring = {}, {}, {}
         for _, e in ipairs(entries) do
-            if e.kind == "reagent" and db.reagents then reagent[#reagent + 1] = e else main[#main + 1] = e end
+            if e.kind == "keyring" then ring[#ring + 1] = e
+            elseif e.kind == "reagent" and db.reagents then reagent[#reagent + 1] = e else main[#main + 1] = e end
         end
         Grid(main)
         if #reagent > 0 then
             y = y + math.floor((size + gap) * 0.25)
             Grid(reagent)
         end
+        if #ring > 0 then
+            y = y + 4
+            Head(T("Keyring"))
+            Grid(ring)
+        end
     end
     for _, list in pairs(V.buttons) do
         for _, b in pairs(list) do if not used[b] then b:Hide() end end
     end
     for _, b in ipairs(V.cachedPool) do if not used[b] then b:Hide() end end
-    for i = hi + 1, #V.headers do V.headers[i]:Hide() end
+    for i = hi + 1, #V.headers do V.headers[i]:Hide(); V.headers[i].btn:Hide() end
     for i = ri + 1, #V.rowTexts do V.rowTexts[i].name:Hide(); V.rowTexts[i].price:Hide() end
     for _, e in ipairs(entries) do
         local b = e.b
@@ -889,11 +1009,19 @@ local function Layout(V)
             if b.puiQuickMode and not e.empty and not QuickSpell(e) then dim:Show() else dim:Hide() end
         end
     end
+    if y > maxY then maxY = y end
+    y = maxY
     local slotsH = LayoutBagSlots(V, y + 2, size, gap)
     y = y + (slotsH > 0 and slotsH + 2 or 0)
     local w = PAD * 2 + cols * size + (cols - 1) * gap
     if listMode then w = math.max(w, PAD * 2 + listW) end
+    if ncol > 1 then w = math.max(w, PAD * 2 + ncol * colW + (ncol - 1) * COL_GAP) end
     F:SetSize(math.max(w, 240), y - gap + FOOT + 4)
+    if type(keepL) == "number" and type(keepT) == "number" then
+        F:ClearAllPoints()
+        F:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", keepL, keepT)
+        if V.SavePlace then V.SavePlace() end
+    end
     if V.viewChar then
         for _, e in ipairs(entries) do pcall(FillCached, V, e.b, e) end
     else
@@ -931,6 +1059,12 @@ function ns.Bags_Refresh()
         if V.F and V.F:IsShown() and V.AllDirty and V.Flush then pcall(V.AllDirty); pcall(V.Flush) end
     end
 end
+-- the quest log changed (a quest done, taken, abandoned): the sections again
+function ns.Bags_Relayout()
+    for _, V in pairs(views) do
+        if V.F and V.F:IsShown() and not V.viewChar and DB().view ~= "grid" and V.Relayout then pcall(V.Relayout) end
+    end
+end
 local function IconButton(V, tex, tip, onClick)
     local b = CreateFrame("Button", nil, V.F)
     b:SetSize(22, 22)
@@ -963,8 +1097,8 @@ local function SavePlace(V)
     l, t, w, h = l * s, t * s, w * s, h * s
     local hp, vx = "RIGHT", l + w - sw
     if l + w / 2 < sw / 2 then hp, vx = "LEFT", l end
-    local vp, vy = "BOTTOM", t - h
-    if t - h / 2 > sh / 2 then vp, vy = "TOP", t - sh end
+    -- always kept by its top: the window grows and shrinks downward
+    local vp, vy = "TOP", t - sh
     local kp, kx, ky = PlaceKeys(V)
     db[kp], db[kx], db[ky] = vp .. hp, vx / s, vy / s
 end
@@ -987,8 +1121,11 @@ local function Free(V)
         return
     end
     local free, total, rf, rt = 0, 0, 0, 0
+    -- free slots: the bags (and the bank's), the reagent bag apart; the key ring is not counted (it only takes keys)
     for _, c in ipairs(ContainersOf(V)) do
-        if c.kind == "reagent" then
+        if c.kind == "keyring" then
+            -- left out
+        elseif c.kind == "reagent" then
             rf, rt = rf + FreeSlots(c.id), rt + NumSlots(c.id)
         else
             free, total = free + FreeSlots(c.id), total + NumSlots(c.id)
@@ -1073,8 +1210,9 @@ local function Build(V)
     F.CloseButton = CreateFrame("Button", nil, F, "UIPanelCloseButton")
     F.CloseButton:SetPoint("TOPRIGHT", F, "TOPRIGHT", 2, 2)
     F:RegisterForDrag("LeftButton")
-    F:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:StartMoving() end end)
-    F:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SavePlace(V) end)
+    F:SetScript("OnDragStart", function(self) if not InCombatLockdown() then V.moving = true; self:StartMoving() end end)
+    F:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); V.moving = false; SavePlace(V) end)
+    V.SavePlace = function() SavePlace(V) end
     local sbName = V.kind == "bank" and "PoulpixUIBankSearchBox" or "PoulpixUIBagsSearchBox"
     local ok, sb = pcall(CreateFrame, "EditBox", sbName, F, "SearchBoxTemplate")
     if not ok then sb = CreateFrame("EditBox", sbName, F, "InputBoxTemplate") end
@@ -1150,8 +1288,16 @@ local function Build(V)
     F.moneyHit:SetPoint("TOPLEFT", F.money, "TOPLEFT", -4, 4)
     F.moneyHit:SetPoint("BOTTOMRIGHT", F.money, "BOTTOMRIGHT", 4, -4)
     F.moneyHit:EnableMouse(true)
-    F.moneyHit:SetScript("OnEnter", function(self) if ns.BagsData then pcall(ns.BagsData.GoldTooltip, self) end end)
-    F.moneyHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- gold of the characters and the gold counter (poulpix_ui_goldrate.lua); Shift + right click resets it
+    F.moneyHit:SetScript("OnEnter", function(self)
+        if ns.Gold_ShowTip then pcall(ns.Gold_ShowTip, self)
+        elseif ns.BagsData then pcall(ns.BagsData.GoldTooltip, self) end
+    end)
+    F.moneyHit:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        if ns.Gold_HideTip then ns.Gold_HideTip() end
+    end)
+    F.moneyHit:SetScript("OnMouseUp", function(_, button) if ns.Gold_Click then pcall(ns.Gold_Click, button) end end)
     for _, fs in ipairs({ F.free, F.money }) do if ns.SetFont then pcall(ns.SetFont, fs, 11, "") end end
     if ns.SetFont then pcall(ns.SetFont, F.TitleText, 13, "") end
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, name) end
@@ -1176,6 +1322,8 @@ local function Build(V)
             for _, b in ipairs({ F.sort, F.sellJunk, F.lists, F.chars, F.quick, F.slotsBtn, F.buy }) do
                 if b and ns.SK.DressButton then pcall(ns.SK.DressButton, b, false) end
             end
+            -- once the buttons have their border, the search box lines up with it (same height)
+            if ns.SK.DressEdit then pcall(ns.SK.DressEdit, F.search) end
             F.bgFallback:Hide()
         else
             F.bgFallback:Show()

@@ -34,7 +34,7 @@ local function PaintSideTab(tab)
     if icon and H.accentIcons and H.accentIcons[icon] and H.PaintAccentIcon then H.PaintAccentIcon(icon) end
 end
 H.ROW_TABS = { ProfessionsFrame = true, LegacySystemFrame = true, FriendsFrame = true, SocialUIFrame = true,
-    LFGParentFrame = true, CollectionsJournal = true }
+    LFGParentFrame = true, CollectionsJournal = true, PoulpixUIGroupFinder = true }
 function H.RowWindow(tab)
     local p = Call(tab, "GetParent")
     for _ = 1, 3 do
@@ -85,6 +85,9 @@ local function RowTab(tab, win)
     for _, t in ipairs(list) do if t == tab then return end end
     local top = Call(tab, "GetTop")
     tab.puiRowOrder = type(top) == "number" and -top or #list
+    -- a tab an addon adds after the game's own ones (the addon's group finder tab on the game's window) goes last,
+    -- whatever the positions known when the tabs were found
+    if rawget(tab, "puiRowLast") then tab.puiRowOrder = 1e6 + #list end
     list[#list + 1] = tab
     if ns.HSF then
         local function Again() if not H.tabPlacing then pcall(H.LayoutRowTabs, win) end end
@@ -1094,6 +1097,84 @@ local function LootTimer(bar)
     d.track:SetVertexColor(0, 0, 0, 0.55)
     d.secs:SetTextColor(MenuText())
     LootTimerText(bar)
+end
+-- dressing room: the side panels (the list of the set's items, the saved sets) sit outside the window and
+-- kept only the game's ornate frame over an empty background: they get the addon's plate
+function H.DressUpPanels(f)
+    if type(f) ~= "table" or not ThemeOn("win") then return end
+    for _, key in ipairs({ "CustomSetDetailsPanel", "SetSelectionPanel" }) do
+        local p = rawget(f, key)
+        if type(p) == "table" and p.GetRegions then
+            local d = decor[p]
+            if not d or not d.sideBg then
+                d = Decor(p)
+                d.plate = H.MakePlate and H.MakePlate(p)
+                d.sideBg = Tex(d, p, "BACKGROUND", -7)
+                d.sideBg:SetPoint("TOPLEFT", p, "TOPLEFT", 6, -6)
+                d.sideBg:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -6, 6)
+                d.sideEdge = Lines(d, p, d.sideBg, "BORDER", 7)
+                if p.HookScript then pcall(p.HookScript, p, "OnShow", function() pcall(H.DressUpPanels, f) end) end
+            end
+            ShowDecor(d, true)
+            for _, r in ipairs(Pack(p, "GetRegions")) do
+                if type(r) == "table" and TypeOf(r) == "Texture" and not SK.ours[r] and Call(r, "GetDrawLayer") ~= "HIGHLIGHT" then Fade(r) end
+            end
+            local r, g, b, a = MenuBg()
+            local ar, ag, ab, aa = Accent()
+            local bm = ns.BrushForWindow and ns.BrushForWindow("DressUpFrame")
+            if bm and d.plate and ns.Brush_Layout then
+                ns.Brush_Layout(d.plate, d.sideBg, bm, 0, 0, 0, ns.PlateStrength(1), ns.Brush_BodyPad(d.sideBg))
+                d.sideBg:SetVertexColor(0, 0, 0, 0)
+                SetLines(d.sideEdge, ar, ag, ab, 0)
+            else
+                if d.plate and ns.Brush_Hide then ns.Brush_Hide(d.plate) end
+                d.sideBg:SetVertexColor(r, g, b, math.max(a or 0.8, 0.9))
+                SetLines(d.sideEdge, ar, ag, ab, aa or 0.45)
+            end
+        end
+    end
+end
+-- guild control: the page list (Guild ranks, Permissions...) sits on the left, right above the page's content
+-- (the rank list, the rank to edit); the close cross goes in the title bar; the officer rights text, longer in
+-- some languages and in the addon's font, is made small enough to stay in its box
+local function FitOfficerText(f)
+    local pf = rawget(f, "rankPermFrame") or rawget(_G, "GuildControlUIRankSettingsFrame")
+    local fs = pf and rawget(pf, "OfficerPermissions")
+    local bg = rawget(_G, "GuildControlUIRankSettingsFrameOfficerBg")
+    if type(fs) ~= "table" or not fs.GetFont or type(bg) ~= "table" then return end
+    local path, size, flags = fs:GetFont()
+    if not path then return end
+    local bw, bh = bg:GetWidth(), bg:GetHeight()
+    if type(bw) ~= "number" or type(bh) ~= "number" or bw < 50 or bh < 40 then return end
+    fs:SetWidth(bw - 24)
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
+    -- room: from the top of the text to the bottom of its box
+    local room = bh - 26
+    local ft, bb = fs:GetTop(), bg:GetBottom()
+    if type(ft) == "number" and type(bb) == "number" and ft > bb then room = ft - bb - 4 end
+    local start = rawget(fs, "puiBaseSize") or size
+    fs.puiBaseSize = start
+    local n = math.floor(start + 0.5)
+    pcall(fs.SetFont, fs, path, n, flags)
+    while n > 8 and (fs:GetStringHeight() or 0) > room do
+        n = n - 1
+        pcall(fs.SetFont, fs, path, n, flags)
+    end
+end
+function H.GuildControlFix(f)
+    if type(f) ~= "table" or not ThemeOn("win") then return end
+    local dd = rawget(f, "dropdown") or rawget(_G, "GuildControlUINavigationDropdown")
+    if type(dd) == "table" and dd.SetPoint and not (InCombatLockdown and InCombatLockdown() and dd.IsProtected and dd:IsProtected()) then
+        dd:ClearAllPoints()
+        dd:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -30)
+    end
+    if H.PopupClose then pcall(H.PopupClose, f, decor[f]) end
+    pcall(FitOfficerText, f)
+    local pf = rawget(f, "rankPermFrame") or rawget(_G, "GuildControlUIRankSettingsFrame")
+    if type(pf) == "table" and pf.HookScript and not rawget(pf, "puiFitHooked") then
+        pf.puiFitHooked = true
+        pf:HookScript("OnShow", function() C_Timer.After(0, function() pcall(FitOfficerText, f) end) end)
+    end
 end
 function H.LootRoll(f)
     if type(f) ~= "table" or not ThemeOn("win") then return end

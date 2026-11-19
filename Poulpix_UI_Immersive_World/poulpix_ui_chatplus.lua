@@ -125,6 +125,13 @@ function ns.ChatPlus_Apply()
 end
 local inited = false
 function ns.ChatPlus_Init()
+    -- the chat history and the addon's chat tabs are on by default now: once, a profile still at the old
+    -- default (off) turns them on
+    local c = ns.db and ns.db.hp
+    if c and not c.chatOnDefault1 then
+        c.chatOnDefault1 = true
+        c.chatHistory, c.chatTabs = true, true
+    end
     if inited then return end
     inited = true
     for i = 1, NumWindows() do pcall(Hook, i) end
