@@ -2,8 +2,6 @@
 
 Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin bars, information at the edges of the screen, almost no frames. The world stays in the foreground. The HUD shows up when you need it (combat, damage taken, spell cast, low health) and fades away while you explore, walk around or rest in town.
 
-![alt text](https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/PoulpixUIImmersive.webp)
-
 ## The HUD
 
 *   Player: thin health and resource bars, class emblem, combo points, cast bar. Each element has its own shape: gradient, flat, brush strokes, orbs…
@@ -15,6 +13,8 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Cast bars with their own shapes, a colour for spells that can’t be interrupted, ticks on channelled spells and a latency zone.
 *   Health and resource texts in the format of your choice, set separately for each kind of unit.
 
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(29\).png>)
+
 ### Combat tools
 
 *   Threat list of everyone on your target with the line not to cross, and your threat % beside the target and focus.
@@ -23,15 +23,21 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Combat text above your character, alerts in the middle of the screen (low health, low mana, aggro), movement spells with their cooldown, a crosshair.
 *   Class reminders when a buff, pet, poison, stance or aura is missing; new spell ranks put on your bars for you.
 
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(1\).png>)
+
 ### Action bars and cooldowns
 
 *   Redrawn secure action bars, with 7 button shapes (square, brush square, round, octagon…), short hotkeys, range and mana tint. The game’s bars 6, 7 and 8 can be shown too.
 *   Key binding mode: hover a button, press a key.
 *   The game’s cooldown manager in the addon’s look: icons, column or bars, with layout presets.
 
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(19\).png>)
+
 ### Nameplates
 
 *   Nameplates in the HUD style for players, NPCs, monsters and pets: health bar, resource, class icon, cast bar, buffs and debuffs.
+
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(28\).png>)
 
 ### Group and raid
 
@@ -39,12 +45,16 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Click casting: a spell on each mouse button (with Shift, Ctrl or Alt), and keys that cast on the member under the mouse.
 *   Missing buffs: an icon on each member who lacks a buff you can cast.
 
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(16\).png>)
+
 ### Bags and bank
 
 *   The addon’s own bags, always on: all your bags in one window, items sorted into categories or in a list, search, sorting, item level, quality borders. If another bag addon is loaded (Bagnon, AdiBags, Baganator…), the addon leaves the bags to it.
 *   Bank in the same style, your equipped bags and bank bag slots, the bags and gold of all your characters.
 *   Quick actions to disenchant or pick a lock in one click.
 *   Junk: four lists, to sell and to keep, for all your characters or for one profile (drop an item on a list, or paste item numbers), and rules (grey items, white gear, green and blue gear under an item level, soulbound gear only). Sold at vendors one item at a time, 12 at most per visit so the vendor can buy them back; quest items, equipment sets and epics are never sold. Item tooltips say why an item is junk or which list keeps it. The list button in the bag window opens the lists.
+
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(6\).png>)
 
 ### Tools
 
@@ -55,18 +65,24 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Red error messages (“Not ready yet”, “Out of range”…) hidden, the useful ones kept (bags full, not enough money, quest log full…).
 *   Minimap: other addons’ buttons gathered in one bag, opened by a small button on the minimap that closes by itself; their map pins stay on the map. The bag button and the mail icon move like any other element.
 
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(4\).png>) ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(22\).png>) ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(20\).png>)
+
 ### Gear judge
 
 *   A score of every item for your class, spec and level, picked from your talents (leveling solo or in dungeons, then the level 60 profiles), or chosen by hand.
 *   Item tooltips: score, verdict against what you wear (“Upgrade +X / +Y %”, “Downgrade”, “Worn”) and the stats gained and lost. Rings, trinkets and two-handed weapons compared the right way.
 *   A green arrow on the upgrades in your bags and a message when you loot one.
 *   On the character sheet, a scales button swaps the stats for the judge: total score, key numbers of your role, missing enchants and every stat weight with what the stat does.
-*   Stat weights and leveling curves from Sharpie's Gear Judge by Supersharpie (https://sharpiesgearjudge.web.app), CC BY 4.0, converted for this addon.
+*   Stat weights and leveling curves from Sharpie's Gear Judge by Supersharpie ([https://sharpiesgearjudge.web.app)](https://sharpiesgearjudge.web.app\)), CC BY 4.0, converted for this addon.
+
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(3\).png>)
 
 ### Quests
 
 *   Clean quest tracker with profession recipes, sorted by level, zone, progress or name, objectives coloured by progress.
 *   Sounds when an objective or a quest is done, progress told to your group, quests accepted and turned in for you.
+
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(14\).png>)
 
 ### World map and travel
 
@@ -75,6 +91,8 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Flight master map drawn on the continent map with its zone borders: hover a zone to light it up and see its name and level range.
 *   Breath bar (breath, fatigue, feign death) in the addon's bar style, movable like the other elements.
 *   Zone levels on the continent maps, flight masters and dungeon entrances on every map, coordinates, map fading while you move.
+
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(26\).png>)
 
 ### Blizzard windows, restyled
 
@@ -86,6 +104,8 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Chat kept after a reload, with tabs in the addon’s look. The game’s damage meter in the theme, without touching its data.
 *   Movable windows, positions remembered.
 
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(15\).png>)
+
 ### World and immersion
 
 *   Situational camera: over the shoulder, adapting to what you do (combat, mounted, indoors, close-up NPC dialogue).
@@ -93,6 +113,8 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   Animated effects from the game on any element, triggered by conditions (low health, aggro, missing buff, spell ready, critical hit…).
 *   Vignette, red pulse at low health.
 *   Chat, minimap, damage meter and group frames fade out with the HUD; a hidden element comes back when the mouse passes over it.
+
+![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(7\).png>)
 
 ### Customisation
 
