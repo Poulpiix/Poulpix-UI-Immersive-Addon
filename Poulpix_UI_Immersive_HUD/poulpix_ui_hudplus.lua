@@ -79,22 +79,6 @@ local function FreeSlots()
     end
     return free
 end
-local PROF_SKIP = {}
-local function Professions()
-    local out = {}
-    local n = P(GetNumSkillLines)
-    if not Num(n) then return out end
-    local section
-    for i = 1, n do
-        local name, header, _, rank, _, _, max = P(GetSkillLineInfo, i)
-        if header then section = name
-        elseif Str(name) and Num(rank) and Num(max) and max > 1 and section
-            and (section == (rawget(_G, "TRADE_SKILLS") or "Professions") or section == (rawget(_G, "SECONDARY_SKILLS") or "Secondary Skills")) then
-            if not PROF_SKIP[name] then out[#out + 1] = { name, rank, max } end
-        end
-    end
-    return out
-end
 local function Reputation()
     if C_Reputation and C_Reputation.GetWatchedFactionData then
         local d = P(C_Reputation.GetWatchedFactionData)
@@ -148,20 +132,6 @@ local SEGMENTS = {
         local label = Num(standing) and rawget(_G, "FACTION_STANDING_LABEL" .. standing)
         return name .. (Str(label) and (" |cffaaaaaa" .. label .. "|r") or "") .. pct
     end, nil, function() if ToggleCharacter then P(ToggleCharacter, "ReputationFrame") end end },
-    { "prof", "dbProf", function()
-        local list = Professions()
-        if #list == 0 then return nil end
-        local parts = {}
-        for i, p in ipairs(list) do
-            if i > 2 then break end
-            parts[#parts + 1] = p[1] .. " " .. p[2]
-        end
-        return table.concat(parts, "  ")
-    end, function()
-        local lines = { { T("Professions"), 1, 0.82, 0, 12 } }
-        for _, p in ipairs(Professions()) do lines[#lines + 1] = { p[1] .. "  " .. p[2] .. " / " .. p[3], 1, 1, 1, 11 } end
-        return lines
-    end, function() if ToggleSpellBook then P(ToggleSpellBook, rawget(_G, "BOOKTYPE_PROFESSION") or "spell") end end },
     { "bags", "dbBags", function()
         local f = FreeSlots()
         local col = f <= 2 and "|cffff4040" or (f <= 6 and "|cffffd040" or "|cffffffff")
@@ -189,7 +159,6 @@ local function SegButton(i)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, button)
         local sg = rawget(self, "seg")
-        -- the gold: Shift + right click resets the gold counter
         if sg and sg[1] == "gold" and ns.Gold_Click and ns.Gold_Click(button) then return end
         if button ~= "LeftButton" then return end
         if sg and sg[5] and not InCombatLockdown() then sg[5]() end
@@ -304,7 +273,6 @@ local function TickFloats(dt)
     end
 end
 local alerts
-local alertQueue = {}
 local function Alert(text, r, g, b)
     local c = C()
     if not c.alerts or not alerts then return end
@@ -504,6 +472,7 @@ function ns.HudPlus_Init()
     ns.SetContent(dataBar, false)
     selfText = ns.CreateBlock("selfText", "Combat text", false)
     selfText:SetSize(160, 120)
+    selfText.noMask = true
     selfText.layer = ns.TextLayer(selfText)
     ns.SetContent(selfText, false)
     alerts = ns.CreateBlock("alerts", "Alerts", false, UIParent)
@@ -533,7 +502,7 @@ function ns.HudPlus_Init()
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "UNIT_COMBAT", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "SPELLS_CHANGED", "PLAYER_MONEY",
         "UPDATE_INVENTORY_DURABILITY", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "UPDATE_FACTION", "BAG_UPDATE_DELAYED",
-        "SKILL_LINES_CHANGED", "PLAYER_XP_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+        "PLAYER_XP_UPDATE", "PLAYER_ENTERING_WORLD" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     local dirty = true
@@ -547,7 +516,7 @@ function ns.HudPlus_Init()
     ev:SetScript("OnUpdate", function(_, dt)
         if #floats > 0 then
             pcall(TickFloats, dt)
-            if C().selfText then ns.SetContent(selfText, true) end
+            ns.SetContent(selfText, (C().selfText and (#floats > 0 or ns.Preview())) and true or false)
         end
         if rawget(alerts, "shownAt") and Now() - rawget(alerts, "shownAt") > 2 then
             local f = math.min(1, (Now() - rawget(alerts, "shownAt") - 2) / 0.6)

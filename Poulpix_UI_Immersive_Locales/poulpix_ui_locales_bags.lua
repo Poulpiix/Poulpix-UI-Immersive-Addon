@@ -117,7 +117,6 @@ F("Click to fold", "Clic pour réduire", "Klicken zum Einklappen", "Clic para pl
     "Нажмите, чтобы свернуть", "クリックで折りたたむ", "انقر للطي")
 F("Click to unfold", "Clic pour déplier", "Klicken zum Ausklappen", "Clic para desplegar", "点击展开", "클릭하여 펼치기",
     "Нажмите, чтобы развернуть", "クリックで展開", "انقر للتوسيع")
--- quest items no longer needed (Bags/poulpix_ui_questdone.lua)
 F("Quest items no longer needed", "Objets de quête inutiles", "Nicht mehr benötigte Questgegenstände", "Objetos de misión ya inútiles",
     "不再需要的任务物品", "더 이상 필요 없는 퀘스트 아이템", "Ненужные предметы заданий", "不要になったクエストアイテム", "أغراض مهام لم تعد لازمة")
 F("Quest items no longer needed in their own section", "Objets de quête inutiles dans leur propre section",
@@ -159,3 +158,18 @@ F("Maybe no longer needed: no quest of your log names it (a quest to deliver som
     "Возможно, больше не нужен: ни одно задание журнала его не упоминает (задание на доставку ещё может его требовать).",
     "もう不要かも：クエストログのどのクエストにも名前がありません（配達クエストにはまだ必要かもしれません）。",
     "ربما لم يعد لازمًا: لا تذكره أي مهمة في سجلك (قد تحتاجه مهمة توصيل بعد).")
+F("Drag to move the section", "Glisser pour déplacer la section", "Ziehen, um den Bereich zu verschieben", "Arrastra para mover la sección",
+    "拖动以移动此分组", "드래그하여 구역 이동", "Перетащите, чтобы переместить раздел", "ドラッグで区分を移動", "اسحب لنقل القسم")
+F("Put the sections back in their first order", "Remettre les sections dans leur ordre d'origine",
+    "Bereiche in ihre ursprüngliche Reihenfolge zurücksetzen", "Volver a poner las secciones en su orden inicial",
+    "将分组恢复为初始顺序", "구역을 처음 순서로 되돌리기", "Вернуть разделам исходный порядок", "区分を最初の順番に戻す", "إعادة الأقسام إلى ترتيبها الأول")
+A("enUS", { ["Sections order note"] = "In the bag window (Categories display), drag the title of a section up or down, or to another column, to choose its place: a line in your accent colour shows where it goes. The order is kept for the bags and the bank." })
+F("Sections order note",
+    "Dans la fenêtre des sacs (affichage Catégories), fais glisser le titre d'une section vers le haut ou le bas, ou vers une autre colonne, pour choisir sa place : une ligne à ta couleur d'accent montre où elle ira. L'ordre est gardé pour les sacs et la banque.",
+    "Im Taschenfenster (Anzeige Kategorien) den Titel eines Bereichs nach oben oder unten oder in eine andere Spalte ziehen, um seinen Platz zu wählen: eine Linie in deiner Akzentfarbe zeigt, wohin er kommt. Die Reihenfolge gilt für Taschen und Bank.",
+    "En la ventana de bolsas (vista Categorías), arrastra el título de una sección hacia arriba o abajo, o a otra columna, para elegir su sitio: una línea de tu color de acento muestra dónde irá. El orden se guarda para las bolsas y el banco.",
+    "在背包窗口（分类显示）中，将分组标题上下拖动或拖到另一列来选择它的位置：一条强调色的线显示它将放在哪里。背包和银行使用同一顺序。",
+    "가방 창(분류 표시)에서 구역 제목을 위아래 또는 다른 열로 끌어 위치를 정하세요. 강조 색 선이 들어갈 곳을 보여 줍니다. 순서는 가방과 은행에 함께 유지됩니다.",
+    "В окне сумок (вид «Категории») перетащите заголовок раздела вверх, вниз или в другой столбец, чтобы выбрать его место: линия вашего акцентного цвета показывает, куда он встанет. Порядок сохраняется для сумок и банка.",
+    "バッグウィンドウ（カテゴリー表示）で区分のタイトルを上下または別の列へドラッグして場所を選びます。アクセントカラーの線が移動先を示します。順番はバッグと銀行で共通です。",
+    "في نافذة الحقائب (عرض الفئات)، اسحب عنوان القسم إلى الأعلى أو الأسفل أو إلى عمود آخر لاختيار مكانه: يُظهر خط بلون التمييز مكانه الجديد. يُحفظ الترتيب للحقائب والبنك.")

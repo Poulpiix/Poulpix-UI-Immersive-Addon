@@ -585,9 +585,6 @@ local function DockFader(block, idle)
         self:SetAlpha(over and 1 or idle)
     end)
 end
--- The game's own menu button only reacts when the mouse is over it (IsMouseOver check in its OnClick).
--- Our dock button sits elsewhere, so a secure click on it does nothing. We open the menu ourselves,
--- the same way the game does. GameMenuFrame is not protected, so this also works in combat.
 local function ToggleGameMenuFromDock()
     local ok = pcall(function()
         if GameMenuFrame and GameMenuFrame:IsShown() then
@@ -761,11 +758,18 @@ local function RepColor(standing)
     local t = REP_RGB[standing or 4] or REP_RGB[4]
     return t[1], t[2], t[3]
 end
+function ns.XPStyle(o)
+    local s = (o and o.style) or "icon"
+    if s == "line" then return "gradient" end
+    if s == "disc" then return "circle" end
+    return s
+end
 local function UpdateXP()
     local xp, blk = ns.xpBar, ns.blocks.xp
     if not xp or not blk then return end
     local d, o = ns.db.blocks.xp, ns.db.xpbar
-    local style = o.style or "line"
+    local style = ns.XPStyle(o)
+    local orb = ns.IsOrbShape and ns.IsOrbShape(style)
     local maxLevel = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
     local sim = ns.state.sim
     local maxed = UnitLevel("player") >= maxLevel
@@ -800,7 +804,9 @@ local function UpdateXP()
         if sim then cur, max, rested = ns.Sim_XP() end
     end
     local r, g, b, a = ns.Col(rested and "xpRested" or "xp")
-    if repName then r, g, b = RepColor(repStanding) end
+    if repName then
+        if o.repColor == "custom" then r, g, b, a = ns.Col("xpRep") else r, g, b = RepColor(repStanding) end
+    end
     xp.isRep, xp.repName, xp.repStanding = repName and true or nil, repName, repStanding
     local br, bg, bb, ba = ns.Col("healthBg")
     local frac = 0
@@ -814,12 +820,25 @@ local function UpdateXP()
         xp:SetWidth(140)
         xp:SetHeight(16)
         xp.bar.frame:Hide()
-    elseif style == "line" then
+    elseif style ~= "ring" and orb then
+        local size = o.size or 64
+        blk:SetWidth(size)
+        blk:SetHeight(size)
+        xp:SetPoint("CENTER", blk, "CENTER", 0, 0)
+        xp:SetWidth(size)
+        xp:SetHeight(size)
+        xp.bar:SetShape(style, size)
+        xp.bar:Layout(size, size)
+        xp.bar.frame:Show()
+        xp.bar:Set(cur, max, r, g, b, a, br, bg, bb, ba)
+    elseif style ~= "ring" then
         blk:SetWidth(d.width)
         blk:SetHeight(math.max(d.height, 12))
         xp:SetPoint("LEFT", blk, "LEFT", 0, 0)
         xp:SetPoint("RIGHT", blk, "RIGHT", 0, 0)
         xp:SetHeight(d.height)
+        xp.bar:SetShape(style)
+        xp.bar:Layout(d.width, d.height)
         xp.bar.frame:Show()
         xp.bar:Set(cur, max, r, g, b, a, br, bg, bb, ba)
     else
@@ -831,7 +850,7 @@ local function UpdateXP()
         xp:SetHeight(size)
         xp.bar.frame:Hide()
     end
-    local ring, disc = style == "ring", style == "disc"
+    local ring, disc = style == "ring", false
     ns.ShowIf(xp.ringBg, ring)
     ns.ShowIf(xp.cd, ring)
     ns.ShowIf(xp.discBg, disc)
@@ -855,7 +874,7 @@ local function UpdateXP()
         ns.SetFont(xp.text, o.textSize or 10, "OUTLINE")
         xp.text:SetText(txt)
         xp.text:SetTextColor(0.92, 0.90, 0.85)
-        PlaceXPText(xp, o.textPos or (style == "line" and "above" or "center"))
+        PlaceXPText(xp, o.textPos or ((style ~= "icon" and style ~= "ring" and not orb) and "above" or "center"))
         xp.text:Show()
     else
         xp.text:Hide()

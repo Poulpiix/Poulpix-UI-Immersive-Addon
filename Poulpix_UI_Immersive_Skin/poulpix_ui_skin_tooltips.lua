@@ -7,13 +7,9 @@ local H, Lines, SetLines, ShowDecor = SK.H, SK.Lines, SK.SetLines, SK.ShowDecor
 local TOOLTIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
     "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "FriendsTooltip", "WorldMapTooltip", "GameNoHeaderTooltip",
     "SmallTextTooltip", "NamePlateTooltip", "QuestScrollFrameStoryTooltip", "SettingsTooltip",
-    -- the tooltip of the addon buttons made with LibDBIcon (Questie and most addons of the minimap bag)
     "LibDBIconTooltip",
-    -- the bubble of the group finder's eye on the minimap (In the list, requests waiting...)
     "QueueStatusFrame",
-    -- the notice of a layer change ("The world around you will be refreshed in 3 minutes...")
     "ShardTransferImminentFrame" }
--- frames drawn like a tooltip with their own border and background pieces (not a tooltip's nine-slice)
 local TIP_LIKE = { QueueStatusFrame = true, ShardTransferImminentFrame = true }
 local tipHooked = {}
 function H.TooltipPlate(t, d)
@@ -113,7 +109,6 @@ local function DressTooltip(t)
     if on then
         Fade(Region(t, "NineSlice"), "tip")
         if t.SetBackdrop then pcall(t.SetBackdrop, t, nil) end
-        -- not a game tooltip but a frame drawn like one: its own border and background pieces go too
         local tn = Call(t, "GetName")
         if type(tn) == "string" and TIP_LIKE[tn] then
             Fade(Region(t, "Border"), "tip")
@@ -138,7 +133,6 @@ local function DressTooltip(t)
     ShowDecor(d, on)
     pcall(H.TipPadding, t, on)
     H.TooltipPlate(t, d)
-    -- a tooltip opened from a link (ItemRefTooltip) has a close button: the addon's small square cross
     local cb = rawget(t, "CloseButton")
     local nm = Call(t, "GetName")
     if not cb and type(nm) == "string" then cb = rawget(_G, nm:gsub("Tooltip$", "") .. "CloseButton") or rawget(_G, nm .. "CloseButton") end
@@ -294,8 +288,6 @@ local function TooltipBar(on)
     end
 end
 SK.TOOLTIPS = TOOLTIPS
--- The tooltip of the game's aura buttons (your buffs during a fight) is a forbidden frame hidden from
--- addons (AuraButtonTooltip): it can only be styled through Blizzard's AuraContainerInbound API.
 local auraTipStyled
 local function AuraTooltipStyle()
     local api = rawget(_G, "AuraContainerInbound")
@@ -316,9 +308,6 @@ local function AuraTooltipStyle()
     auraTipStyled = ok
 end
 SK.AuraTooltipStyle = AuraTooltipStyle
--- Buffs and debuffs of a group member or a pet (PartyMemberBuffTooltip, shown when the mouse is on the
--- game's party frames). Dressed like the other tooltips it no longer showed at all, so it keeps the
--- game's frame and only takes the theme's colours: dark centre, border in the accent colour.
 local function PartyBuffTipColours(t)
     local box = type(t) == "table" and rawget(t, "NineSlice")
     if type(box) ~= "table" then return end

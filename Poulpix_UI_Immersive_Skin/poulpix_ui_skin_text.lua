@@ -9,7 +9,6 @@ local DARK_FONTS = { "QuestFont", "QuestFontNormalSmall", "QuestFontLeft", "Ques
     "QuestFont_Large", "QuestFont_Shadow_Small", "QuestFont_Super_Huge", "Fancy16Font", "Fancy14Font" }
 local TITLE_FONTS = { QuestTitleFont = true, QuestTitleFontBlackShadow = true, QuestFont_Super_Huge = true }
 local darkBackup = {}
--- colours read in instances can be secret values: never compare them
 local function Plain(v) return type(v) == "number" and not (type(issecretvalue) == "function" and issecretvalue(v)) end
 H.PlainColor = function(r, g, b) return Plain(r) and Plain(g) and Plain(b) end
 local function IsDark(r, g, b)
@@ -23,8 +22,6 @@ local function Hex(r, g, b)
     local function C(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) end
     return string.format("%02x%02x%02x", C(r), C(g), C(b))
 end
--- Gossip and quest greeting titles carry their colour inside the text (|cff000000...|r),
--- so the font colour fix cannot see it: the colour code in the format string is swapped instead.
 local function DarkStrings(on)
     for n, dim in pairs(DARK_STRINGS) do
         local cur = _G[n]

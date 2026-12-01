@@ -58,7 +58,6 @@ A("frFR", {
     ["Frame rate and latency (element)"] = "Images par seconde et latence (élément)",
     ["Coordinates under the world map"] = "Coordonnées sous la carte du monde",
 })
--- Junk lists and rules (poulpix_ui_junk.lua). Order: frFR, deDE, esES, zhCN, koKR, ruRU, jaJP, arAR.
 do
     local LANGS = { "frFR", "deDE", "esES", "zhCN", "koKR", "ruRU", "jaJP", "arAR" }
     local function F(key, ...)

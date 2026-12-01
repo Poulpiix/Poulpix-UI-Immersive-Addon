@@ -19,8 +19,6 @@ local function S(v)
     local ok3, plain = pcall(string.format, "%s", str)
     return ok3 and plain or "?"
 end
--- Window dumps are kept for a few days and a few at a time: left alone they made up 3.6 MB of the
--- 3.7 MB saved file, read at every login and written at every logout and reload.
 local DUMP_KEEP, DUMP_DAYS, DUMP_LINES = 6, 3, 4000
 local function PruneDumps(keep)
     local root = ns.root
@@ -45,7 +43,6 @@ local function PruneDumps(keep)
     end
     table.sort(list, function(a, b) return a.t > b.t end)
     for i = (keep and DUMP_KEEP or DUMP_KEEP + 1), #list do
-        -- a batch (/ih dump) writes many at once: those of the last minute all stay
         if now - list[i].t > 60 then root.diag[list[i].k], at[list[i].k] = nil, nil end
     end
 end
@@ -86,7 +83,6 @@ local function DumpFrame(f, label)
         end
         local rows, extra, shapes = 0, 0, {}
         local kids = Pack(o, "GetChildren")
-        -- a map canvas carries hundreds of pins of a few shapes (other addons' icons): a few of each
         local manyKids = #kids > 40
         for _, c in ipairs(kids) do
             if ParentKey(o) == "ScrollTarget" or manyKids then
@@ -480,8 +476,7 @@ function ns.Skin_Init()
         end
     end
     pcall(ns.Skin_Apply, true)
-    local tick, acc = CreateFrame("Frame"), 0
-    ns.Tick.Every("timer: open windows check", 2, function(_, dt)
+    ns.Tick.Every("timer: open windows check", 2, function()
         if not ns.db or not ThemeOn("win") or InCombatLockdown() then return end
         local open = {}
         for f in pairs(dressed) do

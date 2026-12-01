@@ -391,7 +391,6 @@ local function DressFrame(c, keepArt)
     local on = ThemeOn("win")
     local nine = rawget(c, "NineSlice")
     local k = Key(c)
-    -- The guild member panel floats beside the Communities window, so it needs a real background
     local detail = k:find("memberdetail", 1, true) ~= nil
     local inset = type(nine) == "table" or k:find("inset", 1, true) ~= nil or detail
     local title = rawget(c, "Title")
@@ -444,7 +443,6 @@ local function DressFrame(c, keepArt)
         if H.InComm(c) then d.bg:SetVertexColor(0, 0, 0, 0) end
         if H.WindowInset and H.WindowInset(c) then d.bg:SetVertexColor(0, 0, 0, 0) end
         if detail then
-            -- same brush background as the other windows, plain translucent fill if no brush is selected
             if not d.plate and H.MakePlate then d.plate = H.MakePlate(c) end
             local bm = ns.BrushForWindow and ns.BrushForWindow("CommunitiesFrame")
             if bm and d.plate and ns.Brush_Layout then

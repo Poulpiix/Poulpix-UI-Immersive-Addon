@@ -41,9 +41,6 @@ local function Info(bag, slot)
     local ok, i = pcall(f, bag, slot)
     return ok and type(i) == "table" and i or nil
 end
--- Forever client: the bank is exactly the character bank tabs bought (C_Bank), as in the game's bank
--- window; the older bank containers (-1, 6 to 12...) also answer there, with empty slots that do not
--- exist in game, and made the free slot count far too high.
 local function PurchasedTabIDs()
     if type(C_Bank) ~= "table" or type(C_Bank.FetchPurchasedBankTabData) ~= "function" then return nil end
     if not (type(Enum) == "table" and type(Enum.BankType) == "table" and Enum.BankType.Character) then return nil end

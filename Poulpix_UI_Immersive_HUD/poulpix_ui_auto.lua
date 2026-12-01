@@ -39,9 +39,6 @@ local function ItemIcon(item)
     if GetItemIcon then return P(GetItemIcon, item) end
     return 134400
 end
--- a game format string ("You receive loot: %s.") made into a Lua pattern: "%1$s" read as "%s", every magic
--- character escaped (% included), %s and %d captured; the final full stop is optional (this client's loot
--- lines come without it: "Vous recevez le butin : [x]")
 local function PatternOf(fmt)
     if not Str(fmt) then return nil end
     local p = fmt:gsub("%%%d%$", "%%")
@@ -156,17 +153,12 @@ local function Patterns()
     end
     return patterns
 end
--- what the loot lines look like to the addon, for the saved variables (diag.LootMsg): readable or hidden from
--- addons (secret), matched by the game's loot patterns or not
 local function LootDiag(state, msg)
     if not ns.root then return end
     ns.root.diag = ns.root.diag or {}
     local text = Str(msg) and (": " .. msg:gsub("|", "||"):sub(1, 140)) or ""
     ns.root.diag.LootMsg = date("%H:%M:%S") .. " " .. state .. text
 end
--- the gold counter's looted items come from two sources: the loot window (each slot emptied, counted at once;
--- solo only, in a group someone else can empty a slot) and the chat line (which this client can hide from
--- addons). The same item seen by both within a few seconds is counted once.
 local seen = { window = {}, chat = {} }
 local function CountItem(id, link, count, source)
     if not (id and ns.Gold_Item) then return end
@@ -212,7 +204,6 @@ local function OnLootMsg(msg)
         if link then
             count = tonumber(count) or 1
             local id = tonumber(link:match("item:(%d+)"))
-            -- the gold counter takes every looted item (not the crafted ones), whatever the feed shows
             LootDiag(pats.created[i] and "created" or "matched", msg)
             if id and not pats.created[i] then CountItem(id, link, count, "chat") end
             local name = link:match("%[(.-)%]") or link
@@ -278,7 +269,6 @@ end
 local junk
 local junkRows = {}
 local confirmAt = {}
--- the junk of the bags (lists and rules of poulpix_ui_junk.lua), cheapest first
 local function JunkList()
     if ns.Junk and ns.Junk.All then return ns.Junk.All() end
     return {}
@@ -336,7 +326,6 @@ local function JunkRow(i)
         local e = self.entry
         if type(e) ~= "table" then return end
         if button == "MiddleButton" then
-            -- kept: on the "to keep" list of all characters (the junk lists window shows and edits it)
             if ns.Junk and ns.Junk.Add then ns.Junk.Add("account", "keep", e.id) end
             ns.Print(string.format(T("%s will not be listed again."), e.link or ""))
             ns.Auto_UpdateJunk()
@@ -487,8 +476,6 @@ local function TrainButton()
     ShowIf(trainBtn, C().trainAll and true or false)
 end
 local opening = false
--- an item that is still there after being used does not open (locked box, level or key needed...):
--- tried twice at most per session, so it is not used again every 0.6 s
 local openTries = {}
 local function CursorBusy()
     if CursorHasItem and P(CursorHasItem) then return true end
@@ -497,8 +484,6 @@ local function CursorBusy()
 end
 local function OpenContainers()
     if not C().openContainers or opening or InCombatLockdown() or Busy() then return end
-    -- never while something is on the cursor: using an item would drop it (spell being dragged to a
-    -- bar, item being moved or thrown away)
     if CursorBusy() then
         opening = true
         After(1, function() opening = false; OpenContainers() end)
@@ -608,9 +593,6 @@ local function MakeCoords()
     end)
     coords:Hide()
 end
--- Red error messages at the top of the screen ("Not ready yet", "Out of range"...): hidden when
--- auto.hideErrors is on (default), except the few that matter (bags full, not enough money...).
--- UIErrorsFrame stops listening to UI_ERROR_MESSAGE and the addon passes the kept ones to it.
 local KEEP_ERRORS = { "ERR_INV_FULL", "ERR_BAG_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_QUEST_LOG_FULL",
     "ERR_LOOT_GONE", "ERR_TOO_MANY_CHAT_CHANNELS", "ERR_EQUIPMENT_MANAGER_BAGS_FULL" }
 local errorsHooked, errorsOff = nil, false
@@ -651,8 +633,6 @@ function ns.Auto_Apply()
     pcall(MakeCoords)
     if ns.Gold_Apply then ns.Gold_Apply() end
 end
--- the death and resurrection window can be dragged anywhere; it comes back at that place every time
--- (Shift + right click puts it back where the game shows it)
 local DEATH_WHICH = { DEATH = true, RESURRECT = true, RESURRECT_NO_SICKNESS = true, RESURRECT_NO_TIMER = true,
     SKINNED = true, SKINNED_REPOP = true, RECOVER_CORPSE = true, RECOVER_CORPSE_INSTANCE = true, AREA_SPIRIT_HEAL = true,
     RECOVER_TEAMMATE = true, RECOVER_TEAMMATE_INSTANCE = true }
@@ -688,7 +668,6 @@ local function PrepareDeath(f)
             if type(StaticPopup_SetUpPosition) == "function" then pcall(StaticPopup_SetUpPosition, self) end
         end
     end)
-    -- the game moves its popups again when another one opens or closes
     f:HookScript("OnShow", function(self) After(0, function() pcall(PlaceDeath, self) end) end)
 end
 local function DeathPopups()
@@ -703,8 +682,6 @@ end
 function ns.Auto_Init()
     if not ns.CreateBlock or feed then return end
     if not ns.db.auto then ns.db.auto = {} end
-    -- selling the junk at vendors is on by default since the junk lists: turned on once for the
-    -- profiles made before (the Tools page turns it off again)
     if not ns.db.auto.sellJunkDefaulted then
         ns.db.auto.sellJunkDefaulted = true
         ns.db.auto.sellJunk = true
@@ -780,7 +757,6 @@ function ns.Auto_Init()
         elseif event == "BANKFRAME_OPENED" then busyAt.bank = true
         elseif event == "BANKFRAME_CLOSED" then After(1, function() busyAt.bank = false end)
         elseif event == "LOOT_READY" then
-            -- the loot window's items are noted before anything takes them (quick loot here or another addon)
             pcall(OnLootOpened)
             pcall(QuickLoot)
         elseif event == "GOSSIP_SHOW" then pcall(OneGossip)

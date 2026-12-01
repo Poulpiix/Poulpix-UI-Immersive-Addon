@@ -244,8 +244,9 @@ driver:SetScript("OnEvent", function(_, ev, a, b, c, d)
         if Num(a) then glowing[a] = nil end
     end
 end)
-local watchGUID, watchAlive, wacc = nil, false, 0
-ns.Tick.Every("conditions:driver", 0.2, function(_, dt)
+local watchGUID, watchAlive = nil, false
+ns.Tick.Every("conditions:driver", 0.2, function()
+    if not ns.FX_ENABLED then return end
     local g = P(UnitGUID, "target")
     if Secret(g) then g = nil end
     if g ~= watchGUID then

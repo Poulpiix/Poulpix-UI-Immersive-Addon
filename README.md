@@ -36,12 +36,16 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 ### Nameplates
 
 *   Nameplates in the HUD style for players, NPCs, monsters and pets: health bar, resource, class icon, cast bar, buffs and debuffs.
+*   NPC titles under their name (blacksmith, merchant, flight master…).
+*   Target markers (skull, cross, square…) on nameplates, on the target and focus frames and on the group frames.
+*   Players' full name (first name and surname) on nameplates, unit frames and group frames.
 
 ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(28\).png>)
 
 ### Group and raid
 
 *   The game’s group and raid frames, restyled: bar shapes, aura placement and shapes, health text, selected member highlighted.
+*   Group tools panel in the addon's style in place of the game's raid manager: ready check, role poll, target and ground markers, leave the group.
 *   Click casting: a spell on each mouse button (with Shift, Ctrl or Alt), and keys that cast on the member under the mouse.
 *   Missing buffs: an icon on each member who lacks a buff you can cast.
 
@@ -51,6 +55,7 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 
 *   The addon’s own bags, always on: all your bags in one window, items sorted into categories or in a list, search, sorting, item level, quality borders. If another bag addon is loaded (Bagnon, AdiBags, Baganator…), the addon leaves the bags to it.
 *   Bank in the same style, your equipped bags and bank bag slots, the bags and gold of all your characters.
+*   Sections in the order you want: drag a section title to move it, for the bags and the bank.
 *   Quick actions to disenchant or pick a lock in one click.
 *   Junk: four lists, to sell and to keep, for all your characters or for one profile (drop an item on a list, or paste item numbers), and rules (grey items, white gear, green and blue gear under an item level, soulbound gear only). Sold at vendors one item at a time, 12 at most per visit so the vendor can buy them back; quest items, equipment sets and epics are never sold. Item tooltips say why an item is junk or which list keeps it. The list button in the bag window opens the lists.
 
@@ -58,12 +63,13 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 
 ### Tools
 
-*   Data bar: gold, durability, frame rate, latency, zone, reputation, professions, free slots, experience and time on one line.
+*   Data bar: gold, durability, frame rate, latency, zone, reputation, free slots, experience and time on one line.
 *   Loot feed with gold per hour.
 *   Automations: repair, sell junk, fast looting, cinematics skipped, “Train all” button, clams and boxes opened, companion pet summoned again…
 *   One-key fishing, the skill needed in herb and ore tooltips, shorter stat lines on items, the best quest reward marked with a coin.
 *   Red error messages (“Not ready yet”, “Out of range”…) hidden, the useful ones kept (bags full, not enough money, quest log full…).
 *   Minimap: other addons’ buttons gathered in one bag, opened by a small button on the minimap that closes by itself; their map pins stay on the map. The bag button and the mail icon move like any other element.
+*   Music player: an arrow on the minimap opens a player to keep the game's music or play your own playlists of game music, chosen by place (open world, cities, dungeons, raids, battlegrounds).
 
 ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(4\).png>) ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(22\).png>) ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(20\).png>)
 
@@ -79,8 +85,9 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 
 ### Quests
 
-*   Clean quest tracker with profession recipes, sorted by level, zone, progress or name, objectives coloured by progress.
+*   Clean quest tracker with profession recipes, sorted by level, zone, progress or name, objectives coloured by progress, quests grouped under their zone name with foldable zones.
 *   Sounds when an objective or a quest is done, progress told to your group, quests accepted and turned in for you.
+*   Quest items to loot always sparkle, even after a graphics preset switches the sparkle off.
 
 ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(14\).png>)
 
@@ -103,6 +110,8 @@ Poulpix UI Immersive replaces Blizzard’s interface with a minimal HUD: thin ba
 *   The addon’s own spellbook in the old layout and a macro editor, if you want them instead of the game’s.
 *   Chat kept after a reload, with tabs in the addon’s look. The game’s damage meter in the theme, without touching its data.
 *   Movable windows, positions remembered.
+*   DungeonJournal, if you use it, in the same theme: brush background, your accent colour, the addon's buttons and scroll bars.
+*   Crafter's Journal, if you use it, in the same theme too: its main window, its options and the panels next to the merchant, the professions window and the auction house.
 
 ![alt text](<https://raw.githubusercontent.com/Poulpiix/media/refs/heads/main/Poulpix UI Immersive Screen \(15\).png>)
 

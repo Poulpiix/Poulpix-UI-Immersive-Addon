@@ -49,14 +49,12 @@ local function Speed()
     if Num(s.v) and s.v > 5 then return s.v end
     return DEFAULT_SPEED
 end
--- along the real path of the taxi (ns.TaxiPathLength): the taxi speed, about 430 % of the run speed, then learnt
 local PATH_SPEED = 30.2
 local function PathSpeed()
     local s = Root("flightPathSpeed")
     if Num(s.v) and s.v > 10 and s.v < 60 then return s.v end
     return PATH_SPEED
 end
--- taxi node ID of each slot of the open flight map
 local function NodeIDs(mapID)
     local ids = {}
     local api = C_TaxiMap and C_TaxiMap.GetAllTaxiNodes
@@ -68,15 +66,12 @@ local function NodeIDs(mapID)
     end
     return ids
 end
--- "Crossroads, The Barrens" -> "Crossroads", "The Barrens"
 local function SplitName(full)
     if type(full) ~= "string" then return "?", nil end
     local n, z = full:match("^(.-),%s*([^,]+)$")
     if n and n ~= "" then return n, z end
     return full, nil
 end
--- the route through every stop of the flight, with the distance of each leg (world yards when the
--- map gives them, map units otherwise: only the shares matter then)
 local function Route(slot)
     local cur
     local n = P(NumTaxiNodes) or 0
@@ -115,7 +110,6 @@ local function Route(slot)
         b.at = total
     end
     stops[1].at = 0
-    -- the length of each leg along the path the taxi really flies, when every leg is known
     local data, ids = ns.TaxiPathLength, NodeIDs(mapID)
     local legs, path = {}, type(data) == "table"
     for i = 2, #slots do
@@ -144,7 +138,6 @@ local function OnTakeTaxi(slot)
     local known = Root("flights")[key]
     pending = { from = fromName, to = toName, key = key, dist = dist, path = path, stops = stops, known = Num(known) and known or nil, at = GetTime() }
 end
--- the flight in progress is kept in the saved variables: after a /reload in the air it comes back
 local function Who()
     local n, r = P(UnitName, "player"), P(GetRealmName)
     return tostring(n or "?") .. "-" .. tostring(r or "?")
@@ -160,7 +153,6 @@ local function RestoreTrip()
     local f = ns.root and ns.root.flightNow
     if type(f) ~= "table" or f.who ~= Who() or not Num(f.at) then return false end
     local ago = Clock() - f.at
-    -- a saved flight that should be over long ago (crash, disconnect) is not taken back
     if ago < 0 or ago > math.max(600, (Num(f.eta) and f.eta or 0) * 2 + 120) then ns.root.flightNow = nil return false end
     trip = { key = f.key, from = f.from, to = f.to, dist = f.dist, path = f.path, known = f.known, eta = f.eta,
         landAt = f.landAt, stops = f.stops, start = GetTime() - ago }
@@ -181,7 +173,6 @@ end
 local function EndTrip()
     if not trip then return end
     local took = GetTime() - trip.start
-    -- landed early: the time of the full route is not learnt, the speed is (distance to that stop)
     local dist = trip.dist
     if trip.landAt and trip.stops and trip.stops[trip.landAt] and dist then dist = trip.stops[trip.landAt].at end
     if took > 8 and not trip.landAt and (not trip.eta or took > trip.eta * 0.5) then
@@ -197,8 +188,6 @@ local function EndTrip()
     SaveTrip()
 end
 
--- display: a line from the start to the end, a dot on each stop (at its share of the distance), the
--- names above, the time each one is reached below, a diamond moving with the flight and the time spent
 local pool = {}
 local function Stop(i)
     local p = pool[i]
@@ -290,7 +279,7 @@ local function Accent()
     end
     return 0.95, 0.8, 0.35
 end
-local TRACK_Y, PAD_X = -30, 170
+local PAD_X = 170
 local function UpdateFlight()
     if not flight then return end
     local c = C()
@@ -309,8 +298,6 @@ local function UpdateFlight()
     end
     local d = ns.db.blocks.flight
     local w = math.max(300, d.width or 900)
-    -- at its place at the bottom of the screen, the line sits in the middle of the black band of the
-    -- flight camera (the block grows up to there; elsewhere it keeps its size)
     local hgt, TRACK_Y = 62, -30
     if d.point == "BOTTOM" and ns.Camera_Band then
         local band, edge = ns.Camera_Band()
@@ -342,7 +329,6 @@ local function UpdateFlight()
     local frac = (t.eta and t.eta > 0) and math.min(1, el / t.eta) or 0
     local x0, x1 = PAD_X, w - PAD_X
     local span = x1 - x0
-    -- the line: travelled part in the accent, the rest dim
     flight.track:ClearAllPoints()
     flight.track:SetPoint("LEFT", flight, "TOPLEFT", x0, TRACK_Y)
     flight.track:SetWidth(span)
@@ -353,7 +339,6 @@ local function UpdateFlight()
     flight.done:SetWidth(math.max(0.01, span * frac))
     flight.done:SetVertexColor(ar, ag, ab, 0.9)
     flight.done:Show()
-    -- the next stop not reached yet (the only one the game lets you land at)
     local nextIdx
     for i = 2, #stops - 1 do
         if (stops[i].share or 0) > frac + 0.005 then nextIdx = i break end
@@ -376,7 +361,6 @@ local function UpdateFlight()
         p.glow:SetVertexColor(ar, ag, ab, p.next and 0.35 or 0)
         p:EnableMouse(p.middle or first or last)
         p:Show()
-        -- name and zone: the ends outside the line (start on the left, end on the right), the stops above
         p.name:ClearAllPoints(); p.zone:ClearAllPoints()
         if first or last then
             p.name:SetText((st.name or "?"):upper())
@@ -405,7 +389,6 @@ local function UpdateFlight()
             p.zone:Hide()
         end
         p.name:Show()
-        -- time the stop is reached, counted from the start (the start has none)
         if not first and t.eta and t.eta > 0 then
             p.time:ClearAllPoints()
             p.time:SetPoint("TOP", flight, "TOPLEFT", x, TRACK_Y - (last and 16 or 12))
@@ -416,7 +399,6 @@ local function UpdateFlight()
         end
     end
     for i = #stops + 1, #pool do local p = pool[i]; p:Hide(); p.name:Hide(); p.zone:Hide(); p.time:Hide() end
-    -- the diamond and the time spent
     local m = Marker()
     m:ClearAllPoints()
     m:SetPoint("CENTER", flight, "TOPLEFT", x0 + span * frac, TRACK_Y)
@@ -707,16 +689,12 @@ function ns.Travel_Init()
     if not ns.db.travel then ns.db.travel = {} end
     if ns.root then ns.root.explored = nil end
     if ns.db.travel then ns.db.travel.revealAlts = nil end
-    -- the dungeon entrances on the map were taken out of the options: always off. The other map options are on
-    -- by default now: once, a profile still at the old default (off) turns them on.
     ns.db.travel.dungeonPins = false
     if not ns.db.travel.mapOnDefault1 then
         local t = ns.db.travel
         t.mapOnDefault1 = true
         t.zoneLevels, t.flightPins, t.mapFade, t.behindMap = true, true, true, true
     end
-    -- the flight now sits at the bottom of the screen, over the black band of the flight camera
-    -- (once for the profiles made before)
     local tr = ns.db.travel
     if not tr.flightBottom then
         tr.flightBottom = true
@@ -726,7 +704,6 @@ function ns.Travel_Init()
     flight = ns.CreateBlock("flight", "Flight timer", false, UIParent)
     flight.autoSize = true
     flight:SetSize(900, 62)
-    -- above the black bands of the cinematic camera
     flight:SetFrameStrata("MEDIUM")
     flight.track = flight:CreateTexture(nil, "ARTWORK")
     flight.track:SetTexture(WHITE)
@@ -747,9 +724,43 @@ function ns.Travel_Init()
         pcall(HookMap)
         pcall(UpdateFlight)
     end)
-    local acc = 0
-    ns.Tick.Every("travel:ev", 0.2, function(_, dt)
+    ns.Tick.Every("travel:ev", 0.2, function()
         if ns.db and C().flight then pcall(UpdateFlight) end
     end)
     ns.Travel_Apply()
+end
+local stray = { next = 1, hooked = setmetatable({}, { __mode = "k" }) }
+local function StrayHide(f)
+    local okP, parent = pcall(f.GetParent, f)
+    if not okP or parent ~= UIParent then return end
+    local mt = getmetatable(f)
+    local idx = type(mt) == "table" and mt.__index
+    local hide = type(idx) == "table" and idx.Hide
+    if type(hide) == "function" then pcall(hide, f) end
+end
+local function StrayCheck(f)
+    local ok, shown = pcall(f.IsShown, f)
+    if ok and shown then StrayHide(f) end
+end
+local function StrayScan()
+    for _ = 1, 500 do
+        local f = rawget(_G, "QuestieFrame" .. stray.next)
+        if type(f) ~= "table" then break end
+        stray.next = stray.next + 1
+        if not stray.hooked[f] and type(f.Show) == "function" then
+            stray.hooked[f] = true
+            pcall(hooksecurefunc, f, "Show", StrayCheck)
+            StrayCheck(f)
+        end
+    end
+end
+do
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_LOGIN")
+    ev:SetScript("OnEvent", function(self)
+        self:UnregisterEvent("PLAYER_LOGIN")
+        local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
+        if not (type(loaded) == "function" and P(loaded, "Questie")) then return end
+        if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(2, function() pcall(StrayScan) end) end
+    end)
 end

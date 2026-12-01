@@ -2,11 +2,6 @@
 local addonName, ns = ...
 local T = function(k) return ns.T(k) end
 local WHITE = "Interface\\Buttons\\WHITE8X8"
--- Junk: what the addon sells at vendors and lists in the "Junk items" element. One rule set for all:
---   the "to keep" lists, then the "to sell" lists (the profile's before the account's), then the rules
---   (grey items, white gear, green and blue gear under an item level, soulbound only).
--- Never junk: items without a sell price (except from a "to sell" list, for the junk element), quest
--- items, items of an equipment set, epic and better items (except from a "to sell" list).
 local J = {}
 ns.Junk = J
 local BAGS = { 0, 1, 2, 3, 4 }
@@ -45,7 +40,6 @@ local function ClassOf(id)
         return classID, equipLoc
     end
 end
--- gear the rules may sell: weapons and armour worn in a slot (no shirts, tabards, bags or ammo)
 local NOT_GEAR = { [""] = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_BODY = true,
     INVTYPE_TABARD = true, INVTYPE_BAG = true, INVTYPE_AMMO = true, INVTYPE_QUIVER = true }
 local function IsGear(id)
@@ -53,14 +47,12 @@ local function IsGear(id)
     return (classID == 2 or classID == 4) and type(equipLoc) == "string" and not NOT_GEAR[equipLoc]
 end
 
--- lists: [itemID] = true. Account lists in the saved root, profile lists in the profile.
 local function Root()
     if not ns.root then return { sell = {}, keep = {} } end
     local l = ns.root.junkLists
     if type(l) ~= "table" then l = {}; ns.root.junkLists = l end
     l.sell = type(l.sell) == "table" and l.sell or {}
     l.keep = type(l.keep) == "table" and l.keep or {}
-    -- the items hidden from the junk element before the lists existed are kept items now
     if type(ns.root.junkExcluded) == "table" then
         for id in pairs(ns.root.junkExcluded) do if Num(id) then l.keep[id] = true end end
         ns.root.junkExcluded = nil
@@ -100,7 +92,6 @@ function J.Remove(scope, kind, id)
     J.List(scope, kind)[id] = nil
     J.Changed()
 end
--- "keep" / "sell" / nil, and from which list
 function J.ListOf(id)
     if not Num(id) then return nil end
     local pr, ac = Profile(), Root()
@@ -143,7 +134,6 @@ local function QuestItem(bag, slot)
     return type(q) == "table" and (q.isQuestItem or q.questID) and true or false
 end
 
--- why an item is junk: "list", "grey", "white gear", "low gear"; nil when it is not
 local function Decide(bag, slot, info)
     local id, q = info.itemID, info.quality
     if not Num(id) then return nil end
@@ -167,7 +157,6 @@ local function Decide(bag, slot, info)
     end
     return nil
 end
--- the item of a bag slot: entry table when it is junk, false when not (cached per slot and content)
 function J.Check(bag, slot)
     local f = Container().GetContainerItemInfo
     local info = f and P(f, bag, slot)
@@ -187,7 +176,6 @@ function J.Check(bag, slot)
     return entry
 end
 function ns.Junk_IsJunk(bag, slot) return J.Check(bag, slot) and true or false end
--- every junk item of the bags, cheapest first
 function J.All()
     local out = {}
     local num = Container().GetContainerNumSlots
@@ -205,8 +193,6 @@ function J.All()
     return out
 end
 
--- Selling: one item every 0.2 s while the vendor stays open (all at once trips the game's limits),
--- 12 at most in safe mode (the vendor's buyback holds 12), a line in the chat at the end.
 local seller = CreateFrame("Frame")
 seller:Hide()
 local sale
@@ -229,7 +215,6 @@ seller:SetScript("OnUpdate", function(self, dt)
     if s.wait > 0 then return end
     s.wait = 0.2
     if not MerchantOpen() or InCombatLockdown() then EndSale() return end
-    -- waits while something is on the cursor: selling would drop it
     if (CursorHasItem and P(CursorHasItem)) or (GetCursorInfo and P(GetCursorInfo) ~= nil) then return end
     local e = table.remove(s.queue, 1)
     if not e or (s.limit and s.sold >= s.limit) then EndSale() return end
@@ -249,7 +234,6 @@ function J.Sell()
         if e.unit > 0 and not e.locked then queue[#queue + 1] = e end
     end
     if #queue == 0 then return end
-    -- the most valuable first, so safe mode keeps the cheapest for the next visit
     table.sort(queue, function(a, b) return a.value > b.value end)
     sale = { queue = queue, sold = 0, money = 0, wait = 0, limit = (C().junkSafe ~= false) and SAFE_MAX or nil }
     seller:Show()
@@ -257,7 +241,6 @@ end
 function ns.Junk_Sell() J.Sell() end
 function J.Selling() return sale ~= nil end
 
--- Tooltip line on bag items: why the addon will sell it, or that a list keeps it.
 local function TipLine(tip, bag, slot)
     if not (ns.db and (C().sellJunk or C().junk)) then return end
     if not (Num(bag) and Num(slot)) then return end
@@ -282,9 +265,6 @@ if GameTooltip and hooksecurefunc then
     pcall(hooksecurefunc, GameTooltip, "SetBagItem", function(self, bag, slot) pcall(TipLine, self, bag, slot) end)
 end
 
--- Lists window: four lists (to sell / to keep, account / profile). Drop an item on a list to add it,
--- right click a line to remove it; the box at the bottom adds item numbers or links to the selected
--- list, or shows the numbers of that list to copy them. The window wears the addon's window theme.
 local W
 local LISTS = {
     { kind = "sell", scope = "account", title = "To sell: all characters" },
@@ -314,7 +294,6 @@ local function IdsOf(text)
         if id and id > 0 and not seen[id] then seen[id] = true; out[#out + 1] = id end
     end
     for id in text:gmatch("item:(%d+)") do Put(id) end
-    -- plain numbers: the links and "item:..." parts taken out first (their other numbers are not items)
     local plain = text:gsub("|H.-|h.-|h", ""):gsub("item:[%d:%-]+", "")
     for id in plain:gmatch("(%d+)") do Put(id) end
     return out
@@ -519,8 +498,6 @@ local function Text(parent, size, r, g, b)
     fs:SetTextColor(r, g, b)
     return fs
 end
--- Heights follow the notes (their line count depends on the language and the font): the window is
--- sized again each time it opens.
 local function Fit()
     local imp = W.imp
     local th = math.ceil(W.target:GetStringHeight() or 14)
@@ -553,12 +530,10 @@ local function Build()
     W.TitleText:SetText(T("Junk lists"))
     W.CloseButton = CreateFrame("Button", nil, W, "UIPanelCloseButton")
     W.CloseButton:SetPoint("TOPRIGHT", W, "TOPRIGHT", 2, 2)
-    -- 1. how to fill the lists
     W.note = Text(W, 11, 0.72, 0.72, 0.68)
     W.note:SetPoint("TOPLEFT", W, "TOPLEFT", PAD, -36)
     W.note:SetWidth(inner)
     W.note:SetText(T("Junk lists drop note"))
-    -- 2. the four lists, two by two
     W.panels = {}
     W.selected = 1
     for i = 1, #LISTS do
@@ -572,7 +547,6 @@ local function Build()
         end
         W.panels[i] = p
     end
-    -- 3. adding by number, in its own box under the lists
     local imp = CreateFrame("Frame", nil, W)
     imp:SetPoint("TOPLEFT", W.panels[3], "BOTTOMLEFT", 0, -12)
     imp:SetWidth(inner)
@@ -618,7 +592,6 @@ local function Build()
         ns.Print(string.format(T("%d items added to the list."), n))
     end)
     add:SetPoint("RIGHT", export, "LEFT", -6, 0)
-    -- the template's left edge art sits 5 px left of the box: 15 px in keeps it inside the frame
     box:SetPoint("LEFT", imp, "LEFT", 15, 0)
     box:SetPoint("RIGHT", add, "LEFT", -10, 0)
     box:SetPoint("TOP", add, "TOP", 0, -1)
@@ -637,7 +610,6 @@ local function Build()
         local id, link = CursorItem()
         if id then self:Insert((link or tostring(id)) .. " "); P(ClearCursor) end
     end)
-    -- 4. what is in the bags now, under a thin line
     W.sep = W:CreateTexture(nil, "BORDER")
     W.sep:SetTexture(WHITE)
     W.sep:SetVertexColor(1, 1, 1, 0.12)
@@ -679,7 +651,6 @@ function ns.Junk_Toggle()
     if W:IsShown() then W:Hide() else W:Show() end
 end
 function ns.Junk_Open() Build(); W:Show() end
--- the rules changed in the options: forget the cached answers
 function ns.Junk_Changed() J.Changed() end
 local ev = CreateFrame("Frame")
 pcall(ev.RegisterEvent, ev, "BAG_UPDATE_DELAYED")

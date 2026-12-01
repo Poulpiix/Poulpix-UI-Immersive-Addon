@@ -28,7 +28,9 @@ function ns.Skin_GroupSig()
         tostring(GV("groupHealth")), tostring(GV("groupBgAlpha")), tostring(GV("groupEdge")), tostring(GV("groupNameSize")),
         tostring(GV("groupSample")), tostring(ns.db and ns.db.menu and ns.db.menu.accent), tostring(GV("groupPowerBar")),
         tostring(GV("groupBuffPos")), tostring(GV("groupDebuffPos")), tostring(GV("groupAuraShape")),
-        tostring(GV("groupHealthText")), tostring(GV("groupHealthTextPos")) }, ",")
+        tostring(GV("groupHealthText")), tostring(GV("groupHealthTextPos")), tostring(s.groupMove),
+        tostring(ns.db and ns.db.blocks and ns.db.blocks.groupFrames and ns.db.blocks.groupFrames.scale),
+        tostring(ns.db and ns.db.blocks and ns.db.blocks.raidFrames and ns.db.blocks.raidFrames.scale) }, ",")
 end
 local function EdgeRGBA()
     local e = GV("groupEdge", "black")
@@ -712,9 +714,12 @@ local function StateLine(prefix)
     local w, h = SampleSize()
     local cvar = G("GetCVarBool")
     local raidStyle = type(cvar) == "function" and select(2, pcall(cvar, "useCompactPartyFrames"))
+    local cont = G("CompactRaidFrameContainer")
+    local d = ns.db and ns.db.blocks and ns.db.blocks.raidFrames
     return string.format("%s (members %dx%d, on the elements \"Group frames\" / \"Raid frames\", Unlock to move them); "
-        .. "raid-style party frames: %s; raid frames loaded: %s; classic party frames: %s", prefix, w, h, tostring(raidStyle),
-        tostring(G("CompactRaidFrameContainer") ~= nil), tostring(G("PartyMemberFrame1") ~= nil or G("PartyFrame") ~= nil))
+        .. "raid-style party frames: %s; raid frames loaded: %s; classic party frames: %s; raid frames scale %s (wanted %s)", prefix, w, h, tostring(raidStyle),
+        tostring(cont ~= nil), tostring(G("PartyMemberFrame1") ~= nil or G("PartyFrame") ~= nil),
+        tostring(cont and Call(cont, "GetScale")), tostring(d and d.scale))
 end
 function ns.Skin_SimGroup(on, size)
     size = tonumber(size) or (ns.db and ns.db.global and ns.db.global.groupSample) or 5
@@ -775,7 +780,11 @@ local function MoveOn() return ns.db and ns.db.show.groupMove ~= false end
 local function PlaceOn(viewer, block, scale)
     if type(viewer) ~= "table" or not block or placing then return end
     local w, h = Call(viewer, "GetWidth"), Call(viewer, "GetHeight")
-    if scale and Call(viewer, "GetScale") ~= scale then pcall(viewer.SetScale, viewer, scale) end
+    if scale and math.abs((Call(viewer, "GetScale") or 1) - scale) > 0.001 then
+        placing = true
+        pcall(viewer.SetScale, viewer, scale)
+        placing = false
+    end
     local vs, bs = Call(viewer, "GetEffectiveScale"), Call(block, "GetEffectiveScale")
     local l, t = Call(block, "GetLeft"), Call(block, "GetTop")
     if not (vs and bs and l and t and vs > 0) then return end
@@ -835,6 +844,10 @@ function H.PlaceGroupFrames()
                 if placing or not MoveOn() then return end
                 H.QueueGroupFrames(0.05)
             end)
+            pcall(ns.HSF, viewer, "SetScale", function()
+                if placing or not MoveOn() then return end
+                H.QueueGroupFrames(0.05)
+            end)
         end
     end
 end
@@ -871,4 +884,135 @@ function H.GroupDumpList()
         if type(f) == "table" and Call(f, "IsVisible") then out[#out + 1] = { f, n } end
     end
     return out
+end
+do
+    H.markTex = setmetatable({}, { __mode = "k" })
+    H.partyUnit = setmetatable({}, { __mode = "k" })
+    local function IsForb(o) return o:IsForbidden() end
+    local function Unit(f)
+        if type(f) ~= "table" then return nil end
+        local okF, fb = pcall(IsForb, f)
+        if not okF or fb then return nil end
+        if rawget(f, "simGroup") then return nil end
+        local u = rawget(f, "displayedUnit") or rawget(f, "unit")
+        if type(u) ~= "string" then return nil end
+        if u == "player" or u == "pet" or u:find("^party") or u:find("^raid") then return u end
+        return nil
+    end
+    function H.GroupMark(f, party)
+        if not Unit(f) or not ns.RaidMark then return end
+        local t = H.markTex[f]
+        if not t then
+            local ok, tex = pcall(f.CreateTexture, f, nil, "OVERLAY", nil, 7)
+            if not ok or type(tex) ~= "table" then return end
+            t = tex
+            H.markTex[f] = t
+            t:SetSize(party and 18 or 14, party and 18 or 14)
+            local name = Call(f, "GetName")
+            local portrait = party and PartyPart(f, type(name) == "string" and name or nil, "portrait", "Portrait")
+            if type(portrait) == "table" then
+                t:SetPoint("CENTER", portrait, "TOP", 0, 0)
+            else
+                t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+            end
+            t:Hide()
+        end
+        local unit = Unit(f)
+        if not (unit and ns.RaidMark(t, unit)) then t:Hide() end
+    end
+    function H.GroupFullName(f, fs)
+        if not Unit(f) or not ns.FullName then return end
+        if not (ns.db and ns.db.show and ns.db.show.fullName ~= false) then return end
+        local unit = Unit(f)
+        if type(fs) ~= "table" or not unit then return end
+        local okP, player = pcall(UnitIsPlayer, unit)
+        if not okP or player ~= true then return end
+        local ok, full = pcall(ns.FullName, unit)
+        if ok and type(full) == "string" and not (type(issecretvalue) == "function" and issecretvalue(full)) and full:find(" ", 1, true) then
+            pcall(fs.SetText, fs, full)
+        end
+    end
+    function H.EachGroupFrame(fn)
+        for i = 1, 5 do
+            pcall(fn, G("CompactPartyFrameMember" .. i))
+            pcall(fn, G("CompactPartyFramePet" .. i))
+        end
+        for i = 1, 80 do
+            local f = G("CompactRaidFrame" .. i)
+            if f == nil and i > 40 then break end
+            pcall(fn, f)
+        end
+        for g = 1, 8 do
+            for m = 1, 5 do pcall(fn, G("CompactRaidGroup" .. g .. "Member" .. m)) end
+        end
+        local party = {}
+        for i = 1, 4 do party[#party + 1] = G("PartyMemberFrame" .. i) end
+        local pf = G("PartyFrame")
+        if type(pf) == "table" then
+            for i = 1, 4 do party[#party + 1] = rawget(pf, "MemberFrame" .. i) end
+        end
+        for _, f in ipairs(party) do
+            if type(f) == "table" then
+                H.partyUnit[f] = true
+                pcall(fn, f, true)
+            end
+        end
+    end
+    local function PartyName(f)
+        local name = Call(f, "GetName")
+        return PartyPart(f, type(name) == "string" and name or nil, "name", "Name")
+    end
+    local function FollowAlpha(f)
+        local name = Call(f, "GetName")
+        local np = PartyPart(f, type(name) == "string" and name or nil, "NotPresentIcon")
+        if type(np) == "table" and np.SetIgnoreParentAlpha then pcall(np.SetIgnoreParentAlpha, np, false) end
+    end
+    function H.GroupMarksAll()
+        H.EachGroupFrame(function(f, party)
+            if type(f) ~= "table" then return end
+            H.GroupMark(f, party)
+            H.GroupFullName(f, party and PartyName(f) or rawget(f, "name"))
+            if party then pcall(FollowAlpha, f) end
+        end)
+    end
+    local hooked = {}
+    local function Hooks()
+        if not ns.HSF then return end
+        for _, fn in ipairs({ "CompactUnitFrame_UpdateAll", "CompactUnitFrame_SetUnit" }) do
+            if not hooked[fn] and type(G(fn)) == "function" then
+                hooked[fn] = true
+                pcall(ns.HSF, fn, function(f) pcall(H.GroupMark, f) end)
+            end
+        end
+        local fn = "CompactUnitFrame_UpdateName"
+        if not hooked[fn] and type(G(fn)) == "function" then
+            hooked[fn] = true
+            pcall(ns.HSF, fn, function(f) if type(f) == "table" then pcall(H.GroupFullName, f, rawget(f, "name")) end end)
+        end
+        fn = "UnitFrame_Update"
+        if not hooked[fn] and type(G(fn)) == "function" then
+            hooked[fn] = true
+            pcall(ns.HSF, fn, function(f)
+                if type(f) == "table" and H.partyUnit[f] then
+                    pcall(H.GroupFullName, f, PartyName(f))
+                    pcall(H.GroupMark, f, true)
+                end
+            end)
+        end
+    end
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "RAID_TARGET_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "UNIT_NAME_UPDATE" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
+    ev:SetScript("OnEvent", function(_, event)
+        if not ns.db then return end
+        Hooks()
+        if event == "RAID_TARGET_UPDATE" then
+            pcall(H.GroupMarksAll)
+        elseif C_Timer and C_Timer.After then
+            C_Timer.After(0.3, function() pcall(H.GroupMarksAll) end)
+        else
+            pcall(H.GroupMarksAll)
+        end
+    end)
 end

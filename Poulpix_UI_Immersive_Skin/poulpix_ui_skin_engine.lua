@@ -31,8 +31,6 @@ local function Accent()
     return r, g, b, a
 end
 ns.MenuAccent = Accent
--- colour of the white glyph icons (tabs of the windows, character sheet buttons, dock): white with the
--- accent on the selected one, or the class colour on all of them (db.menu.icons = "class")
 local function GlyphColour(selected)
     local mode = ns.db and ns.db.menu and ns.db.menu.icons
     if mode == "class" then

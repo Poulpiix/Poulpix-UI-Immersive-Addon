@@ -50,16 +50,19 @@ local ROW_SIZE, ROW_GAP = 30, 4
 local ROW_ICON = { SocialUIFrame = 18 }
 function H.LayoutRowTabs(win)
     local list = H.rowTabs[win]
-    if not list or InCombatLockdown() or not ThemeOn("win") or not Usable(win) then return end
+    if not list or not ThemeOn("win") or not Usable(win) then return end
+    local combat = InCombatLockdown()
     table.sort(list, function(a, b) return (rawget(a, "puiRowOrder") or 0) < (rawget(b, "puiRowOrder") or 0) end)
     local l, _, top = Visible(win)
     local x = l
     H.tabPlacing = true
     for _, t in ipairs(list) do
         if Call(t, "IsShown") then
-            pcall(t.ClearAllPoints, t)
-            pcall(t.SetPoint, t, "BOTTOMLEFT", win, "TOPLEFT", x, -top + 4)
-            pcall(t.SetSize, t, ROW_SIZE, ROW_SIZE)
+            if not (combat and (Call(t, "IsProtected") or Call(win, "IsProtected"))) then
+                pcall(t.ClearAllPoints, t)
+                pcall(t.SetPoint, t, "BOTTOMLEFT", win, "TOPLEFT", x, -top + 4)
+                pcall(t.SetSize, t, ROW_SIZE, ROW_SIZE)
+            end
             local icon = TexOf(t, "Icon")
             if icon then
                 local isz = ROW_ICON[Call(win, "GetName") or ""] or (ROW_SIZE - 6)
@@ -85,8 +88,6 @@ local function RowTab(tab, win)
     for _, t in ipairs(list) do if t == tab then return end end
     local top = Call(tab, "GetTop")
     tab.puiRowOrder = type(top) == "number" and -top or #list
-    -- a tab an addon adds after the game's own ones (the addon's group finder tab on the game's window) goes last,
-    -- whatever the positions known when the tabs were found
     if rawget(tab, "puiRowLast") then tab.puiRowOrder = 1e6 + #list end
     list[#list + 1] = tab
     if ns.HSF then
@@ -114,9 +115,13 @@ function H.SideTab(tab)
     if not d then
         d = Decor(tab)
         d.row = row
-        local box = row and tab or icon or tab
+        local box = icon or tab
         d.bg = Tex(d, tab, "BACKGROUND", -8)
-        local m = row and 0 or 2
+        local m = 2
+        if row then
+            local isz = ROW_ICON[Call(win, "GetName") or ""] or (ROW_SIZE - 6)
+            m = icon and (ROW_SIZE - isz) / 2 or 0
+        end
         d.bg:SetPoint("TOPLEFT", box, "TOPLEFT", -m, m)
         d.bg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", m, -m)
         d.edge = Lines(d, tab, d.bg, "BACKGROUND", -7, 0)
@@ -860,7 +865,6 @@ function H.QuestPanel(qm)
         H.questHooked = true
         pcall(ns.HSF, "QuestLogQuests_Update", function()
             if ThemeOn("win") and not InCombatLockdown() and Call(qm, "IsVisible") and H.QueueWalks then
-                -- only the list the game just rebuilt, not the whole map panel
                 local qf2 = rawget(qm, "QuestsFrame")
                 local sf2 = type(qf2) == "table" and rawget(qf2, "ScrollFrame") or _G.QuestScrollFrame
                 local list = type(sf2) == "table" and (rawget(sf2, "Contents") or sf2) or qm
@@ -879,8 +883,6 @@ function H.InQuestRewards(b)
     end
     return false
 end
--- Golden glow around the reward the player picked. The game's own highlight is hidden by the skin,
--- so nothing showed which reward was selected before turning the quest in.
 function H.QuestRewardGlow()
     local hl = rawget(_G, "QuestInfoItemHighlight")
     if H.questGlow or type(hl) ~= "table" or not hl.HookScript then return end
@@ -1098,8 +1100,6 @@ local function LootTimer(bar)
     d.secs:SetTextColor(MenuText())
     LootTimerText(bar)
 end
--- dressing room: the side panels (the list of the set's items, the saved sets) sit outside the window and
--- kept only the game's ornate frame over an empty background: they get the addon's plate
 function H.DressUpPanels(f)
     if type(f) ~= "table" or not ThemeOn("win") then return end
     for _, key in ipairs({ "CustomSetDetailsPanel", "SetSelectionPanel" }) do
@@ -1134,9 +1134,6 @@ function H.DressUpPanels(f)
         end
     end
 end
--- guild control: the page list (Guild ranks, Permissions...) sits on the left, right above the page's content
--- (the rank list, the rank to edit); the close cross goes in the title bar; the officer rights text, longer in
--- some languages and in the addon's font, is made small enough to stay in its box
 local function FitOfficerText(f)
     local pf = rawget(f, "rankPermFrame") or rawget(_G, "GuildControlUIRankSettingsFrame")
     local fs = pf and rawget(pf, "OfficerPermissions")
@@ -1148,7 +1145,6 @@ local function FitOfficerText(f)
     if type(bw) ~= "number" or type(bh) ~= "number" or bw < 50 or bh < 40 then return end
     fs:SetWidth(bw - 24)
     if fs.SetWordWrap then fs:SetWordWrap(true) end
-    -- room: from the top of the text to the bottom of its box
     local room = bh - 26
     local ft, bb = fs:GetTop(), bg:GetBottom()
     if type(ft) == "number" and type(bb) == "number" and ft > bb then room = ft - bb - 4 end
@@ -1313,12 +1309,6 @@ function H.MeterRow(row)
     end
 end
 H.meterTinted = setmetatable({}, { __mode = "k" })
-local function Tint(t, r, g, b, a)
-    if type(t) ~= "table" or not t.SetVertexColor then return end
-    H.meterTinted[t] = true
-    pcall(t.SetDesaturated, t, true)
-    pcall(t.SetVertexColor, t, r, g, b, a or 1)
-end
 local METER_BOX = 20
 local function CroppedAtlas(t, atlas, crop)
     local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
@@ -1740,4 +1730,13 @@ function H.Profile(c)
         end
     end
     return false
+end
+do
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function()
+        for win in pairs(H.rowTabs) do
+            if Call(win, "IsShown") then pcall(H.LayoutRowTabs, win) end
+        end
+    end)
 end

@@ -234,8 +234,6 @@ function ns.Weapon_Refresh() tipDirty = true end
 local function TooltipEnchant(slot)
     if not GetInventoryItemLink or not GetInventoryItemLink("player", slot) then return nil end
     local now0 = GetTime()
-    -- the tooltip is read again when the gear changes (events above), every 15 s while an enchant
-    -- shows (its time left) and every 30 s while there is none
     local g0 = tipGuess[slot]
     if not tipDirty and tipAt[slot] and now0 - tipAt[slot] < (g0 and 15 or 30) then
         if g0 and g0.expires > now0 then return g0 end
@@ -860,8 +858,7 @@ local function PlaceEngine(row, cfg, above, n, size, gap, perRow, maxN, style)
     for _, d in pairs(row.engineCells or {}) do PaintCellBg(d.bg, key, key ~= nil) end
 end
 do
-    local tick, acc = CreateFrame("Frame"), 0
-    ns.Tick.Every("nameplates:tick", 0.5, function(_, dt)
+    ns.Tick.Every("nameplates:tick", 0.5, function()
         for row in pairs(engineRows) do
             if rawget(row, "engineOn") and not rawget(row, "isPlate") then EngineRefit(row) end
         end
@@ -1195,7 +1192,6 @@ local function UpdateAuras(o)
     FillRow(o.buffs, unit, "HELPFUL", allowed and s.plateBuffs and (isPlayer or s.plateBuffsNPC))
     FillRow(o.debuffs, unit, "HARMFUL", allowed and s.plateDebuffs and (isPlayer or s.plateDebuffsNPC))
 end
--- a big Horde or Alliance emblem (the game's own) above the plates of the players of the other faction
 local FACTION_TEX = { Horde = "Interface\\Timer\\Horde-Logo", Alliance = "Interface\\Timer\\Alliance-Logo" }
 local function FactionTag(o, fac)
     local s = ns.db.show
@@ -1239,8 +1235,14 @@ local function Build(plate)
     o.name:SetHeight(13)
     o.hp = ns.MakeText(o.tl, 10, "RIGHT")
     o.hp:SetPoint("BOTTOMRIGHT", o.bar.frame, "TOPRIGHT", 0, 3)
-    o.class = ns.MakeRoundIcon(o, 14)
-    o.class:SetPoint("RIGHT", o.bar.frame, "LEFT", -6, 0)
+    o.mark = o.tl:CreateTexture(nil, "OVERLAY")
+    o.mark:SetSize(20, 20)
+    o.mark:Hide()
+    o.sub = ns.MakeText(o.tl, 9, "CENTER")
+    o.sub:SetWidth(BAR_W + 60)
+    o.sub:SetHeight(11)
+    o.sub:SetTextColor(0.8, 0.8, 0.74)
+    o.sub:Hide()
     o.power = ns.MakeBar(o, true)
     o.power.frame:SetPoint("TOP", o.bar.frame, "BOTTOM", 0, -2)
     o.power:Layout(BAR_W, 2)
@@ -1275,6 +1277,7 @@ local function ApplySize(o)
     o.power:Layout(BAR_W, 2)
     o.castText:SetWidth(BAR_W)
     o.name:SetWidth(o.nameOnly and (BAR_W + 60) or (BAR_W - 40))
+    o.sub:SetWidth(BAR_W + 60)
     if rawget(o, "holder") then o.holder:SetWidth(BAR_W + 24) end
     o.plateKey = nil
 end
@@ -1350,16 +1353,20 @@ local function PlateBrush(o, nameOnly)
         o.fit:EnableMouse(false)
         o.plate = ns.Brush_Plate(o, "BACKGROUND", -8)
     end
-    local sw = 0
+    local sw, subW = 0, 0
     if nameOnly then pcall(function() sw = math.floor((o.name:GetStringWidth() or 0) + 0.5) end) end
+    if nameOnly and o.subOn then pcall(function() subW = math.floor((o.sub:GetStringWidth() or 0) + 0.5) end) end
     local lower = (not nameOnly and o.power.frame:IsShown()) and o.power.frame or o.bar.frame
     local r, g, b, a = ns.Col("mask")
     local alpha = (db.global.maskAlpha or 0.8) * a
-    local key = table.concat({ model, tostring(nameOnly), sw, tostring(lower == o.power.frame), alpha }, "|")
+    local key = table.concat({ model, tostring(nameOnly), sw, subW, tostring(lower == o.power.frame), alpha }, "|")
     if o.plateKey == key then return end
     o.plateKey = key
     o.fit:ClearAllPoints()
-    if nameOnly then
+    if nameOnly and subW > 0 then
+        o.fit:SetPoint("CENTER", o.bar.frame, "CENTER", 0, -6)
+        o.fit:SetSize(math.max(24, sw, subW), 24)
+    elseif nameOnly then
         o.fit:SetPoint("CENTER", o.bar.frame, "CENTER", 0, 0)
         o.fit:SetSize(math.max(24, sw), 12)
     else
@@ -1367,6 +1374,176 @@ local function PlateBrush(o, nameOnly)
         o.fit:SetPoint("BOTTOMRIGHT", lower, "BOTTOMRIGHT", 0, 0)
     end
     ns.Brush_Layout(o.plate, o.fit, model, r, g, b, alpha, 7)
+end
+local titles = {}
+local scanTip
+local function Plain(v)
+    return type(v) == "string" and not (type(issecretvalue) == "function" and issecretvalue(v)) and v ~= ""
+end
+local function NpcID(unit)
+    local ok, g = pcall(UnitGUID, unit)
+    if not ok or not Plain(g) then return nil end
+    local kind, id = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+    if kind ~= "Creature" then return nil end
+    return id
+end
+local function LevelWord()
+    local s = rawget(_G, "TOOLTIP_UNIT_LEVEL")
+    if not Plain(s) then s = rawget(_G, "LEVEL") end
+    if not Plain(s) then return "Level" end
+    return s:match("^([^%s%%]+)") or "Level"
+end
+local function SecondLine(unit)
+    local info = rawget(_G, "C_TooltipInfo")
+    if type(info) == "table" and type(info.GetUnit) == "function" then
+        local ok, d = pcall(info.GetUnit, unit)
+        if ok and type(d) == "table" and type(d.lines) == "table" then
+            local l = d.lines[2]
+            local t = type(l) == "table" and l.leftText
+            if Plain(t) then return t, true end
+            if t ~= nil then return nil, false end
+            return nil, #d.lines >= 2
+        end
+    end
+    if not scanTip then
+        scanTip = CreateFrame("GameTooltip", "PoulpixUITitleScan", UIParent, "GameTooltipTemplate")
+    end
+    local text
+    pcall(function()
+        scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+        scanTip:ClearLines()
+        scanTip:SetUnit(unit)
+        local fs = _G.PoulpixUITitleScanTextLeft2
+        text = fs and fs:GetText()
+        scanTip:Hide()
+    end)
+    if Plain(text) then return text, true end
+    return nil, false
+end
+local function NpcTitle(unit)
+    local id = NpcID(unit)
+    if not id then return nil end
+    local c = titles[id]
+    if type(c) == "string" then return c end
+    if c == false then return nil end
+    if type(c) == "number" and GetTime() < c then return nil end
+    local line, complete = SecondLine(unit)
+    if line then
+        local w = LevelWord()
+        if line:sub(1, #w) == w then
+            titles[id] = false
+            return nil
+        end
+        titles[id] = line
+        return line
+    end
+    titles[id] = complete and false or (GetTime() + 2)
+    return nil
+end
+local function SubTitle(o, unit, nameOnly)
+    local t
+    if ns.db.show.plateNpcTitle ~= false and not rawget(o, "simKind") then
+        local npc = false
+        pcall(function()
+            npc = not UnitIsPlayer(unit) and (UnitReaction(unit, "player") or 0) >= 4 and true or false
+        end)
+        if npc and not ns.UnitIsPet(unit) then
+            local ok, v = pcall(NpcTitle, unit)
+            if ok then t = v end
+        end
+    end
+    if t then
+        if o.subText ~= t then
+            o.sub:SetText(t)
+            o.subText = t
+        end
+        if o.subMode ~= nameOnly then
+            o.subMode = nameOnly
+            o.sub:ClearAllPoints()
+            if nameOnly then
+                o.sub:SetPoint("TOP", o.name, "BOTTOM", 0, -1)
+            else
+                o.sub:SetPoint("TOP", o.power.frame, "BOTTOM", 0, -2)
+            end
+        end
+        o.sub:Show()
+        o.subOn = true
+    else
+        o.sub:Hide()
+        o.subOn = false
+    end
+end
+local function PlateMark(o, nameOnly)
+    local idx = ns.RaidMark and not rawget(o, "simKind") and ns.RaidMark(o.mark, o.unit)
+    if not idx then
+        o.mark:Hide()
+        return
+    end
+    if o.markMode ~= nameOnly then
+        o.markMode = nameOnly
+        o.mark:ClearAllPoints()
+        if nameOnly then
+            o.mark:SetPoint("BOTTOM", o.name, "TOP", 0, 2)
+        else
+            o.mark:SetPoint("BOTTOM", o.bar.frame, "TOP", 0, 18)
+        end
+    end
+end
+local questieOn
+local qGuard = false
+local qOwner = setmetatable({}, { __mode = "k" })
+local qMode = setmetatable({}, { __mode = "k" })
+local qAt = setmetatable({}, { __mode = "k" })
+local qHooked = setmetatable({}, { __mode = "k" })
+local function QuestiePlace(fr, o)
+    if rawget(o, "simKind") then return end
+    local mode = o.nameOnly and "name" or "bar"
+    qGuard = true
+    pcall(function()
+        fr:SetFrameStrata("HIGH")
+        fr:SetFrameLevel((o:GetFrameLevel() or 0) + 20)
+        fr:ClearAllPoints()
+        if mode == "name" then
+            fr:SetPoint("RIGHT", o.name, "LEFT", -3, 0)
+        else
+            fr:SetPoint("RIGHT", o.bar.frame, "LEFT", -4, 4)
+        end
+    end)
+    qGuard = false
+    qMode[fr] = mode
+    qAt[fr] = o
+end
+local function QuestieIcons(o)
+    if questieOn == nil then
+        local ok, on = pcall(function()
+            if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded("Questie") end
+            return IsAddOnLoaded and IsAddOnLoaded("Questie")
+        end)
+        questieOn = ok and on and true or false
+        if not questieOn then
+            if C_Timer and C_Timer.After then C_Timer.After(5, function() questieOn = nil end) end
+            return
+        end
+    end
+    if not questieOn then return end
+    local plate = o:GetParent()
+    if not plate then return end
+    local kids = { plate:GetChildren() }
+    for _, fr in ipairs(kids) do
+        if fr ~= o and fr ~= o.uf and type(rawget(fr, "Icon")) == "table" and fr:GetName() == nil
+            and (fr:GetFrameStrata() == "HIGH" or rawget(fr, "lastIcon") ~= nil) then
+            qOwner[fr] = o
+            if not qHooked[fr] then
+                qHooked[fr] = true
+                hooksecurefunc(fr, "SetPoint", function(self)
+                    if qGuard then return end
+                    local owner = qOwner[self]
+                    if owner and self:GetParent() == owner:GetParent() then QuestiePlace(self, owner) end
+                end)
+            end
+            if qAt[fr] ~= o or qMode[fr] ~= (o.nameOnly and "name" or "bar") then QuestiePlace(fr, o) end
+        end
+    end
 end
 local function NameOnly(o, npcFriend)
     if npcFriend ~= (o.nameOnly or false) then
@@ -1386,18 +1563,6 @@ local function NameOnly(o, npcFriend)
         o.bar.frame:Hide(); o.hp:Hide(); o.power.frame:Hide(); o.pw:Hide()
     else
         o.bar.frame:Show()
-    end
-    local sw = 0
-    if npcFriend then pcall(function() sw = math.floor((o.name:GetStringWidth() or 0) + 0.5) end) end
-    local iconKey = npcFriend and sw or -1
-    if iconKey ~= o.iconKey then
-        o.iconKey = iconKey
-        o.class:ClearAllPoints()
-        if npcFriend then
-            o.class:SetPoint("RIGHT", o.name, "CENTER", -(sw / 2 + 7), 0)
-        else
-            o.class:SetPoint("RIGHT", o.bar.frame, "LEFT", -6, 0)
-        end
     end
 end
 local function PlateLaidOut(plate)
@@ -1484,8 +1649,6 @@ local function Update(o)
         pcall(function() pl = UnitIsPlayer(unit) and true or false end)
         o.classDiag = pl and "player, class colour not readable" or "not a player"
     end
-    -- enemy creatures in threat colours: blue while they are on you, orange while you are losing them,
-    -- red when they are not on you; untouched out of a fight with you (no threat entry) or tapped by others
     o.threatDiag = nil
     if db.show.plateThreat ~= false and not cr then
         local enemy, tapped = false, false
@@ -1516,7 +1679,7 @@ local function Update(o)
     o.bar:Set(hp, max, r, g, b, a, br, bg, bb, ba)
     local hf = db.healFx or {}
     o.bar:Overlay(unit, max, hf.absorbPlates, hf.healPlates, false)
-    local nm = UnitName(unit) or ""
+    local nm = (ns.FullName and ns.FullName(unit)) or UnitName(unit) or ""
     if db.show.plateLevel == "name" then
         local lvl
         pcall(function() lvl = UnitLevel(unit) end)
@@ -1548,15 +1711,6 @@ local function Update(o)
     else
         o.pw:Hide()
     end
-    local showClass = false
-    if db.show.plateClass and UnitIsPlayer(unit) then
-        local _, class = UnitClass(unit)
-        showClass = ns.SetClassIcon(o.class.icon, class, "class")
-    end
-    if showClass then o.class:Show() else o.class:Hide() end
-    -- the emblem of the other faction above its players, as soon as their plate shows. The game hides the
-    -- faction of the plates other than the target's (secret value): an enemy player we can attack is then of
-    -- the other faction (duels and free-for-all zones aside, where the faction is readable)
     do
         local fac, how
         local isPl, enemy = false, false
@@ -1611,7 +1765,10 @@ local function Update(o)
         else npcFriend = not KindShows(db.show.monsterBars, "always") end
     end
     NameOnly(o, npcFriend)
+    SubTitle(o, unit, npcFriend)
+    PlateMark(o, npcFriend)
     PlateBrush(o, npcFriend)
+    pcall(QuestieIcons, o)
 end
 local function KeepHidden(uf)
     if not uf or ufHooked[uf] or not ns.HSF then return end
@@ -1674,8 +1831,6 @@ local function ReclaimBlizzardPieces(uf)
         if hl and hl.SetAlpha then hl:SetAlpha(1) end
     end)
 end
--- Plates the game gave us no frame for (locked "forbidden" plates): tried again a moment later, since a
--- plate added during a loading screen can be unlocked once it is over.
 local waiting = {}
 local function Attach(unit)
     local plate = GetPlate(unit)
@@ -1738,10 +1893,6 @@ local function Detach(unit)
     byUnit[unit] = nil
     waiting[unit] = nil
 end
--- Leaving a dungeon, raid or battleground, friendly plates added while the game still counted us inside
--- stay locked plates in the game's own look until they are made again. When some are seen out of an
--- instance, the friendly plates are switched off and on once (out of combat), so the game makes them
--- again as plates the addon can draw.
 local function LockedFriendlyPlates()
     local n = 0
     for i = 1, 40 do
@@ -1789,8 +1940,7 @@ local function RemakeFriendlyPlates()
 end
 do
     local w = CreateFrame("Frame")
-    local acc = 0
-    ns.Tick.Every("nameplates:w", 0.5, function(_, dt)
+    ns.Tick.Every("nameplates:w", 0.5, function()
         if not next(waiting) or not (ns.db and ns.db.show.plates) then return end
         for unit in pairs(waiting) do
             local exists = false
@@ -1806,7 +1956,6 @@ do
     w:SetScript("OnEvent", function()
         remakeTries = 0
         if not (C_Timer and C_Timer.After) then return end
-        -- after the CVars of the instance mode are put back (1 s), then once more in case the first was early
         C_Timer.After(2.5, function() pcall(RemakeFriendlyPlates) end)
         C_Timer.After(6, function() pcall(RemakeFriendlyPlates) end)
     end)
@@ -1925,9 +2074,6 @@ local function SimUpdate(o)
         o.power.frame:Hide()
         o.pw:Hide()
     end
-    local showClass = def.class and db.show.plateClass and ns.SetClassIcon(o.class.icon, def.class, "class")
-    if showClass then o.class:Show() else o.class:Hide() end
-    -- the enemy player of the simulation wears the other faction's emblem
     FactionTag(o, def.kind == "enemyPlayer" and ((PlayerFaction() == "Horde") and "Alliance" or "Horde") or nil)
     local nameOnly = def.friendly and (db.show.friendlyBars or "group") ~= "always" or false
     if not def.friendly then
@@ -1982,11 +2128,6 @@ function ns.Nameplates_TestAuras(unit)
     Update(o)
     return nb, nd
 end
--- Friendly plates in dungeons, raids and battlegrounds are locked by the game ("forbidden" plates,
--- C_NamePlate.GetNamePlateForUnit gives nothing for them): no addon can draw its own there. Like
--- EllesmereUI, we use what the game allows: its name-only mode for friendly players, class coloured,
--- in our font (through the shared nameplate font objects), friendly NPC plates off, or every friendly
--- plate hidden. The CVars are written out of combat only and put back as they were outside.
 local FI_CVARS = { "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateUseClassColorForFriendlyPlayerUnitNames",
     "nameplateShowFriendlyNPCs", "nameplateShowFriendlyNpcs", "nameplateShowFriendlyPlayers", "nameplateShowFriends" }
 local fiPending, fiFontOn
@@ -2096,6 +2237,15 @@ function ns.Nameplates_Init()
         elseif event == "UNIT_AURA" then
             local o = unit and byUnit[unit]
             if o and o:IsShown() then pcall(UpdateAuras, o) end
+        end
+    end)
+end
+do
+    local ev = CreateFrame("Frame")
+    pcall(ev.RegisterEvent, ev, "RAID_TARGET_UPDATE")
+    ev:SetScript("OnEvent", function()
+        for _, o in pairs(byUnit) do
+            if o.mark then pcall(PlateMark, o, o.nameOnly and true or false) end
         end
     end)
 end

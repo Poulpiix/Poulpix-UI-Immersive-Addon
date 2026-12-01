@@ -4,7 +4,6 @@ local Bags = {}
 ns.Bags = Bags
 local BAG_IDS = { 0, 1, 2, 3, 4 }
 local REAGENT_ID = 5
--- the key ring (classic): a container of its own, only for keys and a few important items
 local KEYRING_ID = rawget(_G, "KEYRING_CONTAINER") or -2
 local PAD, TOP, FOOT = 10, 58, 26
 local TEMPLATE_SIZE = 37
@@ -19,8 +18,6 @@ local syncing = false
 local bankOpen = false
 local T = function(s) return ns.T and ns.T(s) or s end
 local function DB() return ns.db and ns.db.bags end
--- The addon's bags and bank are always on (no option since 0.9.91), unless another bag addon is
--- loaded: then the game's bags are left to it. Known once logged in (every addon is loaded then).
 local OTHER_BAGS = { "Bagnon", "AdiBags", "ArkInventory", "Baganator", "BetterBags", "Combuctor", "LiteBag", "Inventorian" }
 local otherBags
 local function OtherBags()
@@ -97,9 +94,6 @@ local function ParkBank(on)
     pcall(bf.SetParent, bf, on and hidden or UIParent)
     bankParked = on
 end
--- Forever client: the bank is exactly the character bank tabs bought (C_Bank), as in the game's bank
--- window; the older bank containers (-1, 6 to 12...) also answer there, with empty slots that do not
--- exist in game, and made the free slot count far too high.
 local function PurchasedTabIDs()
     if type(C_Bank) ~= "table" or type(C_Bank.FetchPurchasedBankTabData) ~= "function" then return nil end
     if not (type(Enum) == "table" and type(Enum.BankType) == "table" and Enum.BankType.Character) then return nil end
@@ -187,9 +181,32 @@ local CAT_LABEL = { new = "New items", equipment = "Equipment", consumable = "Co
     questdone = "Quest items no longer needed",
     tradegoods = "Trade goods", recipe = "Recipes", gems = "Gems and enhancements", bags = "Containers", keys = "Keys",
     other = "Other", junk = "Junk" }
+local SECTION_KEYS = {}
+for _, c in ipairs(CAT_ORDER) do SECTION_KEYS[#SECTION_KEYS + 1] = c end
+SECTION_KEYS[#SECTION_KEYS + 1] = "empty"
+SECTION_KEYS[#SECTION_KEYS + 1] = "keyring"
+local function SectionOrder()
+    local db = DB()
+    local known, seen, out = {}, {}, {}
+    for _, k in ipairs(SECTION_KEYS) do known[k] = true end
+    if db and type(db.order) == "table" then
+        for _, k in ipairs(db.order) do
+            if known[k] and not seen[k] then
+                seen[k] = true
+                out[#out + 1] = k
+            end
+        end
+    end
+    for i, k in ipairs(SECTION_KEYS) do
+        if not seen[k] then
+            seen[k] = true
+            table.insert(out, math.min(i, #out + 1), k)
+        end
+    end
+    return out
+end
 local function Classify(e)
     if e.new then return "new" end
-    -- junk: what the addon would sell (lists and rules of poulpix_ui_junk.lua), else the grey items
     if ns.Junk_IsJunk and e.bag and e.slot then
         if ns.Junk_IsJunk(e.bag, e.slot) then return "junk" end
     elseif e.q == 0 and not e.noValue then
@@ -197,7 +214,6 @@ local function Classify(e)
     end
     local classID, equipLoc = e.class, e.equipLoc
     if e.quest or classID == 12 then
-        -- a quest item whose quest is over (poulpix_ui_questdone.lua): its own section, at the bottom with the junk
         if e.bag and e.slot and not e.cached and ns.QuestDone_Is and ns.QuestDone_Is(e.bag, e.slot) then return "questdone" end
         return "quest"
     end
@@ -320,7 +336,6 @@ local function MakeButton(holder)
         if C_NewItems and C_NewItems.RemoveNewItem then pcall(C_NewItems.RemoveNewItem, self:GetParent():GetID(), self:GetID()) end
         pcall(QuickHover, self)
     end)
-    -- the gear judge's upgrade arrow (poulpix_ui_gear.lua)
     b.puiUp = b:CreateTexture(nil, "OVERLAY", nil, 7)
     b.puiUp:SetSize(14, 14)
     b.puiUp:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
@@ -538,10 +553,7 @@ local function BankSlotsBought()
     if not ok then return nil end
     return n or 0, full
 end
--- Forever client bank: its bag slots are bank tabs bought with C_Bank (tab 1 is the bank itself,
--- the bag slots are tabs 2 to max), no GetNumBankSlots / PurchaseSlot there.
 local MODERN_CLICKS = (C_AddOns ~= nil) or (C_Spell ~= nil)
--- the game's own "buy a bag slot" button, inside its (hidden) bank frame
 local function GameBuyButton()
     local bf = rawget(_G, "BankFrame")
     local panel = type(bf) == "table" and rawget(bf, "BankPanel")
@@ -704,8 +716,6 @@ local function Header(V, i)
         if ok and type(r) == "number" then ar, ag, ab = r, g, b end
     end
     h:SetTextColor(ar, ag, ab)
-    -- the whole title line is a button: a click folds the section (its items hidden), another unfolds it; the
-    -- arrow points down when open, right when folded
     local btn = CreateFrame("Button", nil, V.F)
     btn:SetHeight(HEAD_H)
     btn.arrow = btn:CreateTexture(nil, "OVERLAY")
@@ -716,8 +726,16 @@ local function Header(V, i)
     btn.hl = btn:CreateTexture(nil, "HIGHLIGHT")
     btn.hl:SetAllPoints(btn)
     btn.hl:SetColorTexture(ar, ag, ab, 0.08)
+    btn:RegisterForDrag("LeftButton")
+    btn:SetScript("OnDragStart", function(self)
+        if self.sec and V.StartSectionDrag then V.StartSectionDrag(self) end
+    end)
+    btn:SetScript("OnDragStop", function(self)
+        if V.StopSectionDrag then V.StopSectionDrag(self) end
+    end)
     btn:SetScript("OnClick", function(self)
         local db = DB()
+        if V.dragEnd and GetTime() - V.dragEnd < 0.25 then return end
         if not (db and self.key) then return end
         db.collapsed = db.collapsed or {}
         db.collapsed[self.key] = (not db.collapsed[self.key]) or nil
@@ -727,6 +745,7 @@ local function Header(V, i)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         local db = DB()
         GameTooltip:SetText(T((db and db.collapsed and db.collapsed[self.key]) and "Click to unfold" or "Click to fold"))
+        if self.sec then GameTooltip:AddLine(T("Drag to move the section"), 0.8, 0.8, 0.8) end
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -734,6 +753,98 @@ local function Header(V, i)
     h.btn = btn
     V.headers[i] = h
     return h
+end
+local function SectionDrag(V)
+    local function Cursor()
+        local F = V.F
+        local sc = F:GetEffectiveScale() or 1
+        local x, y = GetCursorPosition()
+        local l, t = F:GetLeft(), F:GetTop()
+        if not (x and y and l and t) then return nil end
+        return x / sc - l, t - y / sc
+    end
+    local function Target()
+        local list = V.sections
+        if type(list) ~= "table" or #list == 0 then return nil end
+        local fx, fy = Cursor()
+        if not fx then return nil end
+        local w, h = V.F:GetWidth() or 0, V.F:GetHeight() or 0
+        if fx < -30 or fx > w + 30 or fy < -30 or fy > h + 30 then return nil end
+        local colW = V.colW or 200
+        local best, bestD
+        for _, sec in ipairs(list) do
+            local d = 0
+            if fx < sec.left then d = sec.left - fx elseif fx > sec.left + colW then d = fx - sec.left - colW end
+            if not bestD or d < bestD then best, bestD = sec.left, d end
+        end
+        local last
+        for i, sec in ipairs(list) do
+            if sec.left == best then
+                if fy < (sec.top + sec.bottom) / 2 then return i, sec.left, sec.top end
+                last = i
+            end
+        end
+        if last then return last + 1, best, list[last].bottom end
+        return nil
+    end
+    local function Line()
+        if V.dropLine then return V.dropLine end
+        local t = V.F:CreateTexture(nil, "OVERLAY", nil, 7)
+        local r, g, b = 0.95, 0.82, 0.3
+        if ns.SK and ns.SK.Accent then
+            local ok, ar, ag, ab = pcall(ns.SK.Accent)
+            if ok and type(ar) == "number" then r, g, b = ar, ag, ab end
+        end
+        t:SetColorTexture(r, g, b, 0.95)
+        t:SetHeight(2)
+        t:Hide()
+        V.dropLine = t
+        return t
+    end
+    function V.StartSectionDrag(btn)
+        V.dragKey = btn.sec
+        GameTooltip:Hide()
+        local line = Line()
+        btn:SetScript("OnUpdate", function()
+            local idx, x, y = Target()
+            if idx then
+                line:ClearAllPoints()
+                line:SetPoint("TOPLEFT", V.F, "TOPLEFT", x, -(y - 2))
+                line:SetWidth(V.colW or 200)
+                line:Show()
+            else
+                line:Hide()
+            end
+        end)
+    end
+    function V.StopSectionDrag(btn)
+        btn:SetScript("OnUpdate", nil)
+        if V.dropLine then V.dropLine:Hide() end
+        V.dragEnd = GetTime()
+        local key = V.dragKey
+        V.dragKey = nil
+        local db = DB()
+        if not (key and db) then return end
+        local idx = Target()
+        local list = V.sections
+        if not (idx and list) then return end
+        local before = list[idx] and list[idx].key
+        local prev = list[idx - 1] and list[idx - 1].key
+        if before == key or prev == key then return end
+        local order = SectionOrder()
+        for i = #order, 1, -1 do
+            if order[i] == key then table.remove(order, i) end
+        end
+        local at = #order + 1
+        local anchor = before or (list[#list] and list[#list].key)
+        for i, k in ipairs(order) do
+            if k == anchor then at = before and i or i + 1 break end
+        end
+        table.insert(order, at, key)
+        db.order = order
+        if V.Relayout then V.Relayout() end
+        if ns.Bags_Relayout then pcall(ns.Bags_Relayout) end
+    end
 end
 local function LiveEntries(V)
     local list = {}
@@ -781,8 +892,6 @@ local function Layout(V)
     local F = V.F
     if not F then return end
     V.layoutPending = false
-    -- the top of the window stays where it is when its height changes (a section folded, items added): noted
-    -- here, put back once the new size is set
     local keepL, keepT
     if F:IsShown() and not V.moving and F:GetNumPoints() > 0 and not (InCombatLockdown() and F:IsProtected()) then
         keepL, keepT = F:GetLeft(), F:GetTop()
@@ -794,15 +903,11 @@ local function Layout(V)
     local sc = size / TEMPLATE_SIZE
     local y = TOP
     local used, hi = {}, 0
-    -- the list view was taken out of the options: a bag still set to it shows the categories
     if db.view == "list" then db.view = "category" end
     local listMode = false
     local rowH = math.max(16, math.min(32, db.listRow or 22))
     local listW = math.max(220, math.min(520, db.listWidth or 320))
     local headW = cols * size + (cols - 1) * gap
-    -- the sections flow into more columns rather than going past the bottom of the screen (the list view of a
-    -- full bag is far taller than the screen): a column ends where the window would leave the screen, the next
-    -- one starts at the top, to its right. Not in the grid view (one block).
     local COL_GAP = 16
     local colW = listMode and math.max(headW, listW) or headW
     local cx, ncol, maxY = PAD, 1, TOP
@@ -810,9 +915,7 @@ local function Layout(V)
     if db.view ~= "grid" then
         local fs = F:GetEffectiveScale() or 1
         local screenH = (UIParent:GetHeight() or 768) * (UIParent:GetEffectiveScale() or 1) / fs
-        local top = keepT or F:GetTop() or screenH
-        if type(top) ~= "number" or top > screenH then top = screenH end
-        limitY = math.max(300, top - 12 - FOOT - (size + gap + 6))
+        limitY = math.max(300, screenH - 16 - FOOT - (size + gap + 6))
     end
     local function Room(h)
         if y + h > limitY and y > TOP then
@@ -842,14 +945,15 @@ local function Layout(V)
         Layout(V)
         if V.Flush then V.Flush() end
     end
+    if not V.StartSectionDrag then SectionDrag(V) end
     db.collapsed = db.collapsed or {}
-    -- a section title; with a key, it folds and unfolds that section (true when folded: nothing to lay out). A
-    -- title is never left alone at the bottom of a column: it goes with its first row.
+    local headX, headY, headN = PAD, TOP, 1
     local function Head(text, key)
         hi = hi + 1
         local h = Header(V, hi)
         local folded = key and db.collapsed[V.kind .. ":" .. key] or false
         Room(HEAD_H + (folded and 0 or (listMode and rowH + 2 or size + gap)))
+        headX, headY, headN = cx, y, ncol
         h:ClearAllPoints()
         h:SetPoint("TOPLEFT", F, "TOPLEFT", cx + 2 + (key and 14 or 0), -(y + 3))
         h:SetText(text)
@@ -857,12 +961,14 @@ local function Layout(V)
         local btn = h.btn
         if key then
             btn.key = V.kind .. ":" .. key
+            btn.sec = key
             btn:ClearAllPoints()
             btn:SetPoint("TOPLEFT", F, "TOPLEFT", cx, -y)
             btn:SetWidth(math.max(120, colW))
             btn.arrow:SetRotation(folded and 0 or -math.pi / 2)
             btn:Show()
         else
+            btn.sec = nil
             btn:Hide()
         end
         y = y + HEAD_H
@@ -921,8 +1027,6 @@ local function Layout(V)
     local entries = V.viewChar and CachedEntries(V, V.viewChar) or LiveEntries(V)
     if V.layoutPending then return end
     for _, e in ipairs(entries) do local pf = rawget(e.b, "puiFree") if pf then pf:Hide() end end
-    -- the key ring: its own section at the very bottom, its keys then its free slots (one stack you can drop
-    -- a key on)
     local function KeyRing(keys, free)
         if #keys == 0 and #free == 0 then return end
         SortEntries(keys)
@@ -953,15 +1057,6 @@ local function Layout(V)
                 table.insert(groups[c], e)
             end
         end
-        for _, c in ipairs(CAT_ORDER) do
-            local list = groups[c]
-            if list and #list > 0 then
-                SortEntries(list)
-                if not Head(T(CAT_LABEL[c]) .. "  |cff8a8a84" .. #list .. "|r", c) then
-                    if listMode then Rows(list) else Grid(list) end
-                end
-            end
-        end
         local stack = {}
         for _, kind in ipairs({ "bag", "reagent" }) do
             local list = empties[kind]
@@ -973,11 +1068,37 @@ local function Layout(V)
                 stack[#stack + 1] = e
             end
         end
-        if #stack > 0 then
-            if not Head(T("Empty slots"), "empty") then Grid(stack) end
+        V.sections = {}
+        V.colW = colW
+        for _, c in ipairs(SectionOrder()) do
+            local drawn = false
+            if c == "empty" then
+                if #stack > 0 then
+                    drawn = true
+                    if not Head(T("Empty slots"), "empty") then Grid(stack) end
+                end
+            elseif c == "keyring" then
+                if #keys > 0 or #keyFree > 0 then
+                    drawn = true
+                    KeyRing(keys, keyFree)
+                end
+            else
+                local list = groups[c]
+                if list and #list > 0 then
+                    drawn = true
+                    SortEntries(list)
+                    if not Head(T(CAT_LABEL[c]) .. "  |cff8a8a84" .. #list .. "|r", c) then
+                        if listMode then Rows(list) else Grid(list) end
+                    end
+                end
+            end
+            if drawn then
+                local bottom = (ncol == headN) and y or math.max(y, limitY)
+                V.sections[#V.sections + 1] = { key = c, left = headX, top = headY, bottom = bottom }
+            end
         end
-        KeyRing(keys, keyFree)
     else
+        V.sections = nil
         local main, reagent, ring = {}, {}, {}
         for _, e in ipairs(entries) do
             if e.kind == "keyring" then ring[#ring + 1] = e
@@ -1016,8 +1137,12 @@ local function Layout(V)
     local w = PAD * 2 + cols * size + (cols - 1) * gap
     if listMode then w = math.max(w, PAD * 2 + listW) end
     if ncol > 1 then w = math.max(w, PAD * 2 + ncol * colW + (ncol - 1) * COL_GAP) end
-    F:SetSize(math.max(w, 240), y - gap + FOOT + 4)
+    local fh = y - gap + FOOT + 4
+    F:SetSize(math.max(w, 240), fh)
     if type(keepL) == "number" and type(keepT) == "number" then
+        local fs = F:GetEffectiveScale() or 1
+        local screenH = (UIParent:GetHeight() or 768) * (UIParent:GetEffectiveScale() or 1) / fs
+        if keepT - fh < 4 then keepT = math.min(screenH - 4, fh + 4) end
         F:ClearAllPoints()
         F:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", keepL, keepT)
         if V.SavePlace then V.SavePlace() end
@@ -1034,7 +1159,6 @@ local function Merchant()
     return type(m) == "table" and m:IsShown()
 end
 local function SellJunk()
-    -- the addon's junk (lists and rules), sold one at a time
     if ns.Junk_Sell then ns.Junk_Sell() return end
     if C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
         if pcall(C_MerchantFrame.SellAllJunkItems) then return end
@@ -1053,13 +1177,11 @@ local function SellJunk()
     end
 end
 function ns.Bags_SellJunk() SellJunk() end
--- the junk lists or rules changed: coins and the junk group again
 function ns.Bags_Refresh()
     for _, V in pairs(views) do
         if V.F and V.F:IsShown() and V.AllDirty and V.Flush then pcall(V.AllDirty); pcall(V.Flush) end
     end
 end
--- the quest log changed (a quest done, taken, abandoned): the sections again
 function ns.Bags_Relayout()
     for _, V in pairs(views) do
         if V.F and V.F:IsShown() and not V.viewChar and DB().view ~= "grid" and V.Relayout then pcall(V.Relayout) end
@@ -1097,7 +1219,6 @@ local function SavePlace(V)
     l, t, w, h = l * s, t * s, w * s, h * s
     local hp, vx = "RIGHT", l + w - sw
     if l + w / 2 < sw / 2 then hp, vx = "LEFT", l end
-    -- always kept by its top: the window grows and shrinks downward
     local vp, vy = "TOP", t - sh
     local kp, kx, ky = PlaceKeys(V)
     db[kp], db[kx], db[ky] = vp .. hp, vx / s, vy / s
@@ -1121,10 +1242,8 @@ local function Free(V)
         return
     end
     local free, total, rf, rt = 0, 0, 0, 0
-    -- free slots: the bags (and the bank's), the reagent bag apart; the key ring is not counted (it only takes keys)
     for _, c in ipairs(ContainersOf(V)) do
         if c.kind == "keyring" then
-            -- left out
         elseif c.kind == "reagent" then
             rf, rt = rf + FreeSlots(c.id), rt + NumSlots(c.id)
         else
@@ -1231,10 +1350,6 @@ local function Build(V)
         F.sort = IconButton(V, "Interface\\Icons\\INV_Pet_Broom", "Sort bank", function()
             if Container().SortBankBags then pcall(Container().SortBankBags) end
         end)
-        -- Buying is a protected action: called from our code, the game's confirmation is blocked
-        -- ("blocked because of an action only the Blizzard UI can use"). The button is a secure
-        -- button that clicks the game's own purchase button (see LayoutBagSlots); the Lua path below
-        -- is only a fallback when that button cannot be found.
         F.buy = CreateFrame("Button", nil, F, "UIPanelButtonTemplate, SecureActionButtonTemplate")
         F.buy:SetSize(220, 22)
         F.buy:Hide()
@@ -1288,7 +1403,6 @@ local function Build(V)
     F.moneyHit:SetPoint("TOPLEFT", F.money, "TOPLEFT", -4, 4)
     F.moneyHit:SetPoint("BOTTOMRIGHT", F.money, "BOTTOMRIGHT", 4, -4)
     F.moneyHit:EnableMouse(true)
-    -- gold of the characters and the gold counter (poulpix_ui_goldrate.lua); Shift + right click resets it
     F.moneyHit:SetScript("OnEnter", function(self)
         if ns.Gold_ShowTip then pcall(ns.Gold_ShowTip, self)
         elseif ns.BagsData then pcall(ns.BagsData.GoldTooltip, self) end
@@ -1322,7 +1436,6 @@ local function Build(V)
             for _, b in ipairs({ F.sort, F.sellJunk, F.lists, F.chars, F.quick, F.slotsBtn, F.buy }) do
                 if b and ns.SK.DressButton then pcall(ns.SK.DressButton, b, false) end
             end
-            -- once the buttons have their border, the search box lines up with it (same height)
             if ns.SK.DressEdit then pcall(ns.SK.DressEdit, F.search) end
             F.bgFallback:Hide()
         else
@@ -1567,6 +1680,12 @@ function ns.Bags_Apply()
         ParkBank(false)
         if parked or bankParked then ev:RegisterEvent("PLAYER_REGEN_ENABLED") end
     end
+end
+function ns.Bags_ResetOrder()
+    local db = DB()
+    if not db then return end
+    db.order = nil
+    ns.Bags_Relayout()
 end
 function ns.Bags_Init()
     ns.Bags_Apply()

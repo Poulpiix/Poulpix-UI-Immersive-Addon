@@ -73,6 +73,9 @@ function ns.Focus_Create()
     f.info:SetHeight(13)
     f.name = ns.MakeText(f, 14, "CENTER")
     f.name:SetHeight(16)
+    f.mark = f:CreateTexture(nil, "OVERLAY")
+    f.mark:SetSize(18, 18)
+    f.mark:Hide()
     f.guild = ns.MakeText(f, 11, "CENTER")
     f.guild:SetHeight(13)
     f.bar = ns.MakeBar(f, true)
@@ -110,6 +113,7 @@ local function Chain(f)
         fs:SetPoint("BOTTOM", below, "TOP", 0, (below == f.bar.frame) and 4 or 1)
         below = fs
     end
+    f.chainTop = below
     f.chainH = TEXT_ROOM
 end
 local function PlaceText()
@@ -194,7 +198,7 @@ function ns.Focus_Update()
         f.bar:Set(hp, max, r, g, b, a, br, bg, bb, ba)
         local hf = ns.db.healFx or {}
         f.bar:Overlay(UNIT, max, hf.absorbFocus, hf.healFocus, false)
-        f.name:SetText(UnitName(UNIT) or "")
+        f.name:SetText(ns.FullName and ns.FullName(UNIT) or UnitName(UNIT) or "")
         f.name:SetTextColor(r, g, b)
         local lvl = UnitLevel(UNIT)
         local cls = UnitClassification(UNIT)
@@ -255,16 +259,19 @@ function ns.Focus_Update()
     if not has and not (placeholder and ns.state.sim) then f.hpText:Hide() end
     FitPlate(f, (has or placeholder) and true or false)
     ns.SetContent(f, has and true or false)
+    if ns.UnitMark then ns.UnitMark(f, UNIT, has) end
     if ns.Frames_UpdateAuraBlocks then ns.Frames_UpdateAuraBlocks(UNIT) end
 end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_FOCUS_CHANGED", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION",
-    "UNIT_CLASSIFICATION_CHANGED", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION", "PLAYER_ENTERING_WORLD" }) do
+    "UNIT_CLASSIFICATION_CHANGED", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION", "PLAYER_ENTERING_WORLD", "RAID_TARGET_UPDATE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, unit)
     if not ns.db or not Block() then return end
-    if event == "PLAYER_FOCUS_CHANGED" or event == "PLAYER_ENTERING_WORLD" then
+    if event == "RAID_TARGET_UPDATE" then
+        pcall(ns.Focus_Update)
+    elseif event == "PLAYER_FOCUS_CHANGED" or event == "PLAYER_ENTERING_WORLD" then
         if event == "PLAYER_FOCUS_CHANGED" then Block().bar:Snap() end
         pcall(ns.Focus_Update)
     elseif unit == UNIT then

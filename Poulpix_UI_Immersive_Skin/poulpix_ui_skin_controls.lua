@@ -105,8 +105,6 @@ local function IsGlyphButton(b)
     return type(Call(b, "GetNormalTexture")) == "table"
 end
 local kindCache = setmetatable({}, { __mode = "k" })
--- Money buttons (gold, silver, copper) and alternate currency buttons draw coloured coins. They are small and
--- have no text until the game writes the amount, so they were taken for glyph buttons and turned grey.
 function H.IsCoinButton(b)
     if Has(Key(b), { "goldbutton", "silverbutton", "copperbutton", "moneyframe", "altcurrency" }) then return true end
     local n = Call(b, "GetNormalTexture")
@@ -510,13 +508,10 @@ local function DressCheck(b)
         end
         d.state = State
         if ns.HSF then
-            -- a hidden box (the chat settings, a closed window) is set again often by the game: its look
-            -- waits for OnShow (hooked below)
             local function StateIfShown()
                 if Call(b, "IsVisible") then State() end
             end
             for _, m in ipairs({ "SetChecked", "Enable", "Disable", "SetEnabled" }) do pcall(ns.HSF, b, m, StateIfShown) end
-            -- some lists (group finder activities) swap the check texture on every refresh: keep it hidden
             for _, m in ipairs({ "SetCheckedTexture", "SetDisabledCheckedTexture" }) do
                 pcall(ns.HSF, b, m, function()
                     if not ThemeOn("win") then return end
@@ -526,8 +521,6 @@ local function DressCheck(b)
             end
         end
         pcall(b.HookScript, b, "OnClick", State)
-        -- PostClick too: lists that build their rows again replace OnClick with SetScript, which drops
-        -- the OnClick hook, and a click toggles the box without calling SetChecked
         pcall(b.HookScript, b, "PostClick", State)
         pcall(b.HookScript, b, "OnShow", State)
     end
@@ -667,8 +660,6 @@ local function DressEdit(e)
     local mate = H.RowMate and H.RowMate(e)
     if mate then
         local et, eb, mt, mb = Call(e, "GetTop"), Call(e, "GetBottom"), Call(mate, "GetTop"), Call(mate, "GetBottom")
-        -- a mate whose border is drawn outside its frame (icon buttons dressed as slots, like the bag window's
-        -- sort, lists... buttons): the box lines up with that border, not with the frame
         local md = decor[mate]
         local edge = md and md.edge
         if type(edge) == "table" and (edge.outset or 0) > 0 and mt and mb then
@@ -686,6 +677,19 @@ local function DressEdit(e)
             end
         end
     end
+    local pk = ParentKey(e)
+    local money = pk == "GoldBox" or pk == "SilverBox" or pk == "CopperBox"
+    if money and type(eh) == "number" and eh > 28 then
+        local inset = (eh - 26) / 2
+        top, bottom = -inset, inset
+    elseif not mate then
+        local lt = rawget(e, "Left")
+        local lh = type(lt) == "table" and Call(lt, "GetHeight")
+        if type(lh) == "number" and type(eh) == "number" and lh >= 12 and lh < eh - 3 then
+            local inset = (eh - lh) / 2
+            top, bottom = -inset, inset
+        end
+    end
     local sig = string.format("%.1f:%.1f", top, bottom)
     if d.vy ~= sig then
         d.vy = sig
@@ -694,10 +698,35 @@ local function DressEdit(e)
         d.bg:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 2, bottom)
     end
     local on = ThemeOn("win")
-    ShowDecor(d, on)
+    local multi = Call(e, "IsMultiLine") == true
+    ShowDecor(d, on and not multi)
+    if multi and not d.focusHooked then
+        local sf = Call(e, "GetParent")
+        if TypeOf(sf) == "ScrollFrame" and sf.HookScript then
+            d.focusHooked = true
+            pcall(function()
+                if not sf:IsMouseEnabled() then sf:EnableMouse(true) end
+                sf:HookScript("OnMouseDown", function()
+                    if not ThemeOn("win") or e:HasFocus() then return end
+                    e:SetFocus()
+                    local t = e:GetText()
+                    if type(t) == "string" then e:SetCursorPosition(#t) end
+                end)
+            end)
+        end
+    end
+    local ic = money and rawget(e, "Icon")
+    if type(ic) == "table" then
+        if not d.iconPt then d.iconPt = { Call(ic, "GetPoint", 1) } end
+        local pt = d.iconPt
+        if pt[1] and type(pt[5]) == "number" and pt[5] ~= 0 then
+            pcall(function()
+                ic:ClearAllPoints()
+                ic:SetPoint(pt[1], pt[2], pt[3], pt[4], on and 0 or pt[5])
+            end)
+        end
+    end
     if not on then return end
-    -- the box's own name is left out of its textures' names: in a money field ("...BidPriceGold") every
-    -- texture is called "...GoldLeft", "...GoldMiddle", and the word gold kept the game's border inside ours
     local own = Call(e, "GetName")
     own = type(own) == "string" and own:lower() or nil
     for _, t in ipairs(Textures(e)) do
@@ -710,8 +739,6 @@ local function DressEdit(e)
         if not Has(k, { "icon", "coin", "money", "gold", "silver", "copper" })
             and (layer == "BACKGROUND" or Has(k, { "left", "right", "middle", "mid" })) then Fade(t) end
     end
-    -- recent edit boxes (the static popups' text field) draw their box with a NineSlice child frame:
-    -- left as it was, it made a second box inside ours
     for _, key in ipairs({ "NineSlice", "Border" }) do
         local box = rawget(e, key)
         if type(box) == "table" and box ~= e and not ours[box] and box.GetRegions then
@@ -746,3 +773,34 @@ SK.DressArrow = DressArrow
 SK.DressThumb = DressThumb
 SK.DressSlider = DressSlider
 SK.DressEdit = DressEdit
+do
+    local LABEL_W = 112
+    local function FitLabel(self)
+        local l, m = rawget(self, "Label"), rawget(self, "MoneyInput")
+        if type(l) ~= "table" or type(m) ~= "table" then return end
+        if Call(l, "GetPoint", 1) ~= "RIGHT" then return end
+        local w = Call(l, "GetStringWidth")
+        if type(w) ~= "number" or w <= LABEL_W then return end
+        pcall(l.SetWidth, l, LABEL_W)
+        pcall(l.SetWordWrap, l, true)
+        pcall(l.SetJustifyH, l, "RIGHT")
+    end
+    local hooked = false
+    local function Hook()
+        if hooked then return end
+        local mx = rawget(_G, "AuctionatorConfigMoneyInputMixin")
+        if type(mx) ~= "table" or type(mx.OnLoad) ~= "function" then return end
+        hooked = true
+        pcall(hooksecurefunc, mx, "OnLoad", FitLabel)
+    end
+    Hook()
+    if not hooked then
+        local ev = CreateFrame("Frame")
+        ev:RegisterEvent("ADDON_LOADED")
+        ev:SetScript("OnEvent", function(self, _, name)
+            if name ~= "Auctionator" then return end
+            Hook()
+            self:UnregisterEvent("ADDON_LOADED")
+        end)
+    end
+end

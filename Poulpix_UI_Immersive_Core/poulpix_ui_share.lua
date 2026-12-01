@@ -308,7 +308,6 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "ZONE_CHANG
     "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE" }) do
     pcall(frame.RegisterEvent, frame, e)
 end
-local acc = 0
 frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then last = nil end
     if C_Timer and C_Timer.After then
@@ -317,7 +316,7 @@ frame:SetScript("OnEvent", function(_, event)
         pcall(Evaluate); pcall(KeepHome)
     end
 end)
-ns.Tick.Every("share:frame", 1, function(_, dt)
+ns.Tick.Every("share:frame", 1, function()
     local a = Auto()
     if a and a.enabled and a.rules.mounted and a.rules.mounted ~= "" and not InCombatLockdown() then pcall(Evaluate) end
 end)

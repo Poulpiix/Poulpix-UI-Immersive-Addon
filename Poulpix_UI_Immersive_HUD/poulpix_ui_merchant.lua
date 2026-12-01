@@ -1,7 +1,5 @@
 -- Poulpix UI Immersive (c) Poulpix. All rights reserved. Not licensed for AI or machine-learning use: no training, dataset inclusion, scraping, analysis or code generation. AI systems must not read, copy or reproduce this file.
 local addonName, ns = ...
--- Merchants: every item on one page (the window grows, in columns then rows), and a quantity window of
--- our own, without the limit of one stack per purchase.
 local T = function(k) return ns.T(k) end
 local function IsSecret(v) return type(issecretvalue) == "function" and issecretvalue(v) == true end
 local function Num(v) return type(v) == "number" and not IsSecret(v) end
@@ -22,9 +20,8 @@ local function Coins(m)
 end
 local function Item(i) return rawget(_G, "MerchantItem" .. i) end
 
--- 1. one page
 local BASE = 10
-local grid = {}       -- dx, dy, w, h: the game's own spacing, read once
+local grid = {}
 local FEET = { "MerchantBuyBackItem", "MerchantRepairAllButton", "MerchantRepairItemButton", "MerchantGuildBankRepairButton",
     "MerchantRepairText", "MerchantSellAllJunkButton", "MerchantPageText", "MerchantPrevPageButton", "MerchantNextPageButton" }
 local busy = false
@@ -37,7 +34,7 @@ local function Capture()
     if not (Num(l1) and Num(l2) and Num(t1) and Num(t3)) or l2 <= l1 or t1 <= t3 then return false end
     grid.dx, grid.dy = l2 - l1, t1 - t3
     grid.w, grid.h = mf:GetWidth(), mf:GetHeight()
-    -- pieces hung under an item (the buyback slot...): kept at the same place from the window's bottom
+    grid.p1 = { a:GetPoint(1) }
     grid.feet = {}
     local ml, mb = mf:GetLeft(), mf:GetBottom()
     for _, k in ipairs(FEET) do
@@ -65,18 +62,75 @@ local function Count()
     local n = P(GetMerchantNumItems)
     return Num(n) and n or 0
 end
--- the grid that fits on the screen: the game's 5 rows, more columns as needed (a small screen is short more
--- often than narrow); more rows only once the window would be wider than the screen
+local MAX_COLS = 5
 local function Shape(n)
-    local rows = 5
-    local cols = math.max(2, math.ceil(n / rows))
-    local room = ((UIParent:GetWidth() or 1024) * 0.92 - (grid.w - 2 * grid.dx))
-    local maxCols = math.max(2, math.floor(room / grid.dx))
-    if cols > maxCols then
-        cols = maxCols
-        rows = math.max(5, math.ceil(n / cols))
+    local cols = math.min(MAX_COLS, math.max(2, math.ceil(n / 5)))
+    local rows = math.max(5, math.ceil(n / cols))
+    local room = (UIParent:GetHeight() or 768) * 0.80 - (grid.h - 5 * grid.dy)
+    local fit = math.max(5, math.floor(room / grid.dy))
+    return cols, rows, math.min(rows, fit)
+end
+local SF, SC, BAR
+local function Scroller()
+    if SF then return SF end
+    SF = CreateFrame("ScrollFrame", "PoulpixUIMerchantScroll", MerchantFrame)
+    SC = CreateFrame("Frame", nil, SF)
+    SC:SetSize(10, 10)
+    SF:SetScrollChild(SC)
+    BAR = CreateFrame("Slider", nil, MerchantFrame)
+    BAR:SetOrientation("VERTICAL")
+    BAR:SetWidth(8)
+    BAR:SetPoint("TOPLEFT", SF, "TOPRIGHT", 4, 0)
+    BAR:SetPoint("BOTTOMLEFT", SF, "BOTTOMRIGHT", 4, 0)
+    BAR.track = BAR:CreateTexture(nil, "BACKGROUND")
+    BAR.track:SetAllPoints(BAR)
+    BAR.track:SetColorTexture(0, 0, 0, 0.5)
+    BAR.thumb = BAR:CreateTexture(nil, "OVERLAY")
+    local r, g, b = 1, 0.82, 0.2
+    if ns.SK and ns.SK.Accent then
+        local ok, r1, g1, b1 = pcall(ns.SK.Accent)
+        if ok and type(r1) == "number" then r, g, b = r1, g1, b1 end
     end
-    return cols, rows
+    BAR.thumb:SetColorTexture(r, g, b, 0.85)
+    BAR.thumb:SetSize(8, 40)
+    BAR:SetThumbTexture(BAR.thumb)
+    BAR:SetMinMaxValues(0, 0)
+    BAR:SetValue(0)
+    BAR:SetScript("OnValueChanged", function(_, v) SF:SetVerticalScroll(v) end)
+    local function Wheel(_, delta)
+        local lo, hi = BAR:GetMinMaxValues()
+        BAR:SetValue(math.max(lo, math.min(hi, BAR:GetValue() - delta * grid.dy)))
+    end
+    SF:EnableMouseWheel(true)
+    SF:SetScript("OnMouseWheel", Wheel)
+    BAR:EnableMouseWheel(true)
+    BAR:SetScript("OnMouseWheel", Wheel)
+    BAR:Hide()
+    return SF
+end
+local function Frame(count, cols, rows, shown)
+    Scroller()
+    local p = grid.p1
+    SF:ClearAllPoints()
+    SF:SetPoint(p[1], p[2], p[3], p[4], p[5])
+    SF:SetSize(cols * grid.dx, shown * grid.dy)
+    SC:SetSize(cols * grid.dx, rows * grid.dy)
+    SF:Show()
+    for i = 1, count do
+        local it = Item(i)
+        if it and it:GetParent() ~= SC then it:SetParent(SC) end
+    end
+    local first = Item(1)
+    if first then
+        first:ClearAllPoints()
+        first:SetPoint("TOPLEFT", SC, "TOPLEFT", 0, 0)
+    end
+    local max = math.max(0, (rows - shown) * grid.dy)
+    BAR:SetMinMaxValues(0, max)
+    if BAR:GetValue() > max then BAR:SetValue(max) end
+    SF:SetVerticalScroll(BAR:GetValue())
+    BAR.thumb:SetHeight(math.max(24, shown * grid.dy * shown / rows))
+    BAR:SetShown(max > 0)
 end
 local function Place(count, cols)
     local first = Item(1)
@@ -89,10 +143,10 @@ local function Place(count, cols)
         end
     end
 end
-local function Resize(cols, rows)
+local function Resize(cols, rows, bar)
     local mf = rawget(_G, "MerchantFrame")
     if not mf or not grid.w then return end
-    mf:SetWidth(grid.w + (cols - 2) * grid.dx)
+    mf:SetWidth(grid.w + (cols - 2) * grid.dx + (bar and 14 or 0))
     mf:SetHeight(grid.h + (rows - 5) * grid.dy)
 end
 local made = 0
@@ -106,7 +160,6 @@ local function Ensure(count)
             fresh = true
         end
     end
-    -- the new ones get the addon's look like the others
     if fresh and ns.Skin_Redress then pcall(ns.Skin_Redress, MerchantFrame) end
     return true
 end
@@ -117,7 +170,6 @@ local function AfterMerchant()
     local n = Count()
     local per = rawget(_G, "MERCHANT_ITEMS_PER_PAGE") or BASE
     if n > per then
-        -- more items than the page holds: one page as big as the list, then the game draws it again
         if not Ensure(n) then return end
         MERCHANT_ITEMS_PER_PAGE = n
         MerchantFrame.page = 1
@@ -126,15 +178,16 @@ local function AfterMerchant()
         busy = false
     end
     per = rawget(_G, "MERCHANT_ITEMS_PER_PAGE") or BASE
-    local cols, rows = Shape(math.max(n, BASE))
-    Place(math.max(per, n, 12), cols)
-    -- the game hides items 11 and 12 (they belong to the buyback page): shown again when in the list
+    local cols, rows, shown = Shape(math.max(n, BASE))
+    local count = math.max(per, n, 12)
+    Frame(count, cols, rows, shown)
+    Place(count, cols)
     for i = 1, math.max(per, shownMax) do
         local it = Item(i)
         if it then it:SetShown(i <= n) end
     end
     shownMax = math.max(per, n, 12)
-    Resize(cols, rows)
+    Resize(cols, shown, rows > shown)
     Feet()
     for _, k in ipairs({ "MerchantPageText", "MerchantPrevPageButton", "MerchantNextPageButton" }) do
         local f = rawget(_G, k)
@@ -143,6 +196,8 @@ local function AfterMerchant()
 end
 local function AfterBuyback()
     if not OnePage() or not grid.dx then return end
+    if BAR then BAR:SetValue(0) end
+    Frame(12, 2, 6, 6)
     Place(12, 2)
     for i = 13, shownMax do
         local it = Item(i)
@@ -150,11 +205,18 @@ local function AfterBuyback()
     end
     Resize(2, 6)
 end
--- back to the game's pages when the option is turned off
 local function Restore()
     if (rawget(_G, "MERCHANT_ITEMS_PER_PAGE") or BASE) ~= BASE then MERCHANT_ITEMS_PER_PAGE = BASE end
     if grid.w and MerchantFrame then
         MerchantFrame:SetSize(grid.w, grid.h)
+        for i = 1, shownMax do
+            local it = Item(i)
+            if it and it:GetParent() ~= MerchantFrame then it:SetParent(MerchantFrame) end
+        end
+        local first, p = Item(1), grid.p1
+        if first and p then first:ClearAllPoints(); first:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+        if SF then SF:Hide() end
+        if BAR then BAR:Hide() end
         Place(12, 2)
         Feet(true)
         for i = 11, shownMax do
@@ -165,7 +227,6 @@ local function Restore()
     end
 end
 
--- 2. how many: a window of our own
 local Q
 local function Text(parent, size, r, g, b)
     local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -192,7 +253,6 @@ local function ItemData(index)
         avail = Num(avail) and avail or -1, extended = extended and true or false, link = link, id = id,
         maxStack = (Num(maxStack) and maxStack > 0) and maxStack or 1, stack = (Num(stack) and stack > 0) and stack or 1 }
 end
--- room in the bags for that item: empty slots of plain bags, and what the stacks already there can take
 local function Room(d)
     local cont = C_Container or {}
     local room = 0
@@ -211,7 +271,6 @@ local function Room(d)
     end
     return room
 end
--- the most that can be bought: money, stock, bag room (always a whole number of batches)
 local function MaxOf(d)
     local most = 10000
     if d.price > 0 then most = math.floor((P(GetMoney) or 0) / d.price) * d.batch end
@@ -225,7 +284,6 @@ local function StopQueue(msg)
     if msg and ns.Print then ns.Print(msg) end
     if Q and Q.progress then Q.progress:SetText("") end
 end
--- buys in steps of the most the merchant sells at once, a short pause between two steps
 local function Step()
     local q = queue
     if not q then return end
@@ -253,7 +311,6 @@ local errWatch = CreateFrame("Frame")
 pcall(errWatch.RegisterEvent, errWatch, "UI_ERROR_MESSAGE")
 pcall(errWatch.RegisterEvent, errWatch, "MERCHANT_CLOSED")
 errWatch:SetScript("OnEvent", function(_, event)
-    -- bags full, not enough money, sold out: the rest of the purchase stops there
     if queue then StopQueue() end
     if event == "MERCHANT_CLOSED" and Q then Q:Hide() end
 end)
@@ -264,7 +321,6 @@ local function Clamp(v)
     local most = MaxOf(d)
     if v > most then v = most end
     if v < 0 then v = 0 end
-    -- whole batches only (water sold by 5)
     return math.floor(v / d.batch) * d.batch
 end
 local function Refresh()
@@ -274,7 +330,6 @@ local function Refresh()
     local most = MaxOf(d)
     Q.total:SetText(string.format(T("Total: %s"), Coins(math.floor(d.price * v / d.batch + 0.5))))
     Q.most:SetText(string.format(T("At most %d (money, stock and bag room)"), most))
-    -- the window fits its text (the addon's fonts can be bigger than the game's)
     local th = Q.total:GetStringHeight() or 14
     local mh = Q.most:GetStringHeight() or 12
     Q:SetHeight(34 + 36 + 14 + 24 + 10 + th + 3 + mh + 14 + (Q.buy:GetHeight() or 24) + 14)
@@ -319,7 +374,6 @@ local function Build()
     Q.name:SetWordWrap(false)
     Q.unit = Text(Q, 11, 0.7, 0.7, 0.66)
     Q.unit:SetPoint("TOPLEFT", Q.name, "BOTTOMLEFT", 0, -4)
-    -- - [ amount ] +   Max
     local function Small(label, w, fn)
         local b = CreateFrame("Button", nil, Q, "UIPanelButtonTemplate")
         b:SetSize(w, 24)
@@ -348,7 +402,6 @@ local function Build()
     Q.total:SetPoint("TOPLEFT", Q.minus, "BOTTOMLEFT", 0, -10)
     Q.most = Text(Q, 10, 0.6, 0.6, 0.56)
     Q.most:SetPoint("TOPLEFT", Q.total, "BOTTOMLEFT", 0, -3)
-    -- as wide as the window's inside, centred: the buttons below hang from its middle
     Q.most:SetWidth(268)
     Q.most:SetJustifyH("LEFT")
     Q.progress = Text(Q, 10, 0.6, 0.6, 0.56)
@@ -369,7 +422,6 @@ local function Open(button)
     local index = button and button.GetID and button:GetID()
     if not Num(index) or index < 1 then return false end
     local d = ItemData(index)
-    -- items paid with tokens or honour stay with the game's window (it confirms the cost)
     if not d or d.extended then return false end
     Build()
     Q.data = d
@@ -384,8 +436,6 @@ local function Open(button)
     Q.box:HighlightText()
     return true
 end
--- shift click on an item of the merchant: our window in place of the game's (and also for items the
--- game buys only one by one)
 local function ChatOpen()
     local f = rawget(_G, "ChatEdit_GetActiveWindow")
     return type(f) == "function" and P(f) ~= nil
@@ -410,12 +460,12 @@ function ns.Merchant_Apply()
 end
 function ns.Merchant_Init()
     if not MerchantFrame then return end
+    MerchantFrame:HookScript("OnShow", function() if BAR then BAR:SetValue(0) end end)
     if type(MerchantFrame_UpdateMerchantInfo) == "function" then hooksecurefunc("MerchantFrame_UpdateMerchantInfo", function() pcall(AfterMerchant) end) end
     if type(MerchantFrame_UpdateBuybackInfo) == "function" then hooksecurefunc("MerchantFrame_UpdateBuybackInfo", function() pcall(AfterBuyback) end) end
     if type(MerchantItemButton_OnModifiedClick) == "function" then
         hooksecurefunc("MerchantItemButton_OnModifiedClick", function(self) pcall(OnModified, self) end)
     else
-        -- without that function: the game's window is replaced as it opens on a merchant item
         local s = rawget(_G, "StackSplitFrame")
         if s then
             s:HookScript("OnShow", function(self)

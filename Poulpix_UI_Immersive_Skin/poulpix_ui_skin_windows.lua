@@ -17,7 +17,7 @@ local WINDOWS = {
     "TaxiFrame", "TabardFrame", "PetitionFrame", "GuildRegistrarFrame", "DressUpFrame", "ItemTextFrame", "AddonList",
     "HelpFrame", "ChannelFrame", "TimeManagerFrame", "MacroFrame", "InspectFrame", "AchievementFrame",
     "CollectionsJournal", "EncounterJournal", "KeyBindingFrame", "ItemSocketingFrame", "WorldStateScoreFrame",
-    "ReadyCheckFrame", "StackSplitFrame", "ClassTrainerFrame", "PetStableFrame", "GuildBankFrame",
+    "ReadyCheckListenerFrame", "RolePollPopup", "LFDRoleCheckPopup", "StackSplitFrame", "ClassTrainerFrame", "PetStableFrame", "GuildBankFrame",
     "ProfessionsBookFrame", "CalendarFrame", "BattlefieldFrame", "ArenaFrame", "ArenaRegistrarFrame", "ChatConfigFrame",
     "VideoOptionsFrame", "AudioOptionsFrame", "QuestLogPopupDetailFrame", "LootHistoryFrame", "GroupLootHistoryFrame",
     "RaidParentFrame", "ItemUpgradeFrame", "ClassTalentFrame", "BankFrame", "ColorPickerFrame",
@@ -38,6 +38,7 @@ local ART = { "NineSlice", "Bg", "TopTileStreaks", "PortraitContainer", "portrai
     "BtnCornerRight", "ButtonBottomBorder", "InsetBg" }
 local dressed = {}
 SK.pending = false
+local TITLE_SCAN = { RolePollPopup = true, LFDRoleCheckPopup = true }
 local function TitleOf(f)
     local tc = Region(f, "TitleContainer")
     local list = { tc and rawget(tc, "TitleText") or false, Region(f, "TitleText") or false, Region(f, "Title") or false,
@@ -45,6 +46,17 @@ local function TitleOf(f)
     for i = 1, #list do
         local t = list[i]
         if type(t) == "table" and TypeOf(t) == "FontString" then return t end
+    end
+    if TITLE_SCAN[Call(f, "GetName") or ""] then
+        local best, top
+        for _, r in ipairs(Pack(f, "GetRegions")) do
+            if TypeOf(r) == "FontString" then
+                local tt = Num(Call(r, "GetTop"), -1)
+                local txt = Call(r, "GetText")
+                if type(txt) == "string" and txt ~= "" and (not top or tt > top) then best, top = r, tt end
+            end
+        end
+        return best
     end
     return nil
 end
@@ -54,8 +66,6 @@ local function HeaderOf(f)
     if type(t) == "table" and t.GetText then return h, t end
     return nil
 end
--- windows whose plate covers the whole frame: the dressing room keeps its bottom buttons in the part the game
--- leaves out of its hit rectangle, so the plate stopped above them
 local FULL_RECT = { LFGParentFrame = true, DressUpFrame = true }
 local function Visible(f)
     if FULL_RECT[Call(f, "GetName") or ""] then return 0, 0, 0, 0 end

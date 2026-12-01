@@ -1,7 +1,6 @@
 -- Poulpix UI Immersive (c) Poulpix. All rights reserved. Not licensed for AI or machine-learning use: no training, dataset inclusion, scraping, analysis or code generation. AI systems must not read, copy or reproduce this file.
 local addonName, ns = ...
 local T = function(k) return ns.T(k) end
-local WHITE = "Interface\\Buttons\\WHITE8X8"
 local function X() return ns.db and ns.db.extras or {} end
 local function ShowIf(f, cond)
     if not f then return end
@@ -10,17 +9,46 @@ end
 local badge
 local function RaidGroup()
     if ns.state.sim or ns.state.unlocked then return 3 end
-    if not (IsInRaid and IsInRaid()) then return nil end
-    local idx = UnitInRaid and UnitInRaid("player")
-    if not idx or not GetRaidRosterInfo then return nil end
-    local ok, _, _, group = pcall(GetRaidRosterInfo, idx + 1)
-    if ok and type(group) == "number" then return group end
+    if not (IsInRaid and IsInRaid()) or not GetRaidRosterInfo then return nil end
+    local n = (GetNumGroupMembers and GetNumGroupMembers()) or 40
+    for i = 1, math.min(40, n) do
+        local me = false
+        pcall(function() me = UnitIsUnit("raid" .. i, "player") and true or false end)
+        if me then
+            local ok, _, _, group = pcall(GetRaidRosterInfo, i)
+            if ok and type(group) == "number" then return group end
+            return nil
+        end
+    end
     return nil
+end
+local function Rect(f)
+    local l, b, w, h = f:GetRect()
+    local s = f:GetEffectiveScale()
+    if not (l and w and s) then return nil end
+    return l * s, b * s, w * s, h * s
+end
+local function OverGroupFrames()
+    if ns.state.unlocked then return false end
+    local bl, bb, bw, bh = Rect(badge)
+    if not bl then return false end
+    for _, n in ipairs({ "CompactRaidFrameContainer", "CompactPartyFrame" }) do
+        local f = rawget(_G, n)
+        if type(f) == "table" and f.IsVisible and f:IsVisible() then
+            local ok, l, b, w, h = pcall(Rect, f)
+            if ok and l and bl < l + w and l < bl + bw and bb < b + h and b < bb + bh then return true end
+        end
+    end
+    return false
 end
 local function UpdateBadge()
     if not badge then return end
     local o = X()
     local group = o.groupBadge and RaidGroup()
+    if group then
+        local ok, over = pcall(OverGroupFrames)
+        if ok and over then group = nil end
+    end
     ShowIf(badge, o.groupBadge and true or false)
     if not group then
         badge.text:SetText("")
@@ -75,7 +103,7 @@ local function UpdateUnitBlock(f)
         if UnitIsDeadOrGhost(f.unit) then hp = 0 end
         f.bar:Set(hp, max, r, g, b, a, br, bg, bb, ba)
         if o[f.nameKey] ~= false then
-            f.name:SetText(UnitName(f.unit) or "")
+            f.name:SetText(ns.FullName and ns.FullName(f.unit) or UnitName(f.unit) or "")
             f.name:SetTextColor(r, g, b)
             f.name:Show()
         else
@@ -232,9 +260,14 @@ function ns.Extras_Init()
         if event == "PLAYER_REGEN_ENABLED" and ns.state.pendingExtraClickers then MakeClickers() end
         ns.Extras_Update()
     end)
-    local acc = 0
+    local badgeAcc = 0
     ns.Tick.Every("extras:ev", 0.1, function(_, dt)
         if not ns.db then return end
+        badgeAcc = badgeAcc + (dt or 0.1)
+        if badgeAcc >= 1 then
+            badgeAcc = 0
+            if X().groupBadge then pcall(UpdateBadge) end
+        end
         for _, f in ipairs(unitBlocks) do
             if X()[f.flag] then pcall(UpdateUnitBlock, f) end
         end

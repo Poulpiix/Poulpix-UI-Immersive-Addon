@@ -5,6 +5,7 @@ ns.FX_ANCHORS = { "screen", "player", "icon", "power", "cast", "pbuffs", "pdebuf
     "bags", "xp", "minimap", "clock", "quest", "prompts", "location" }
 ns.FX_TAGS = { "All", "Fire", "Frost", "Arcane", "Holy", "Shadow", "Fel", "Nature", "Lightning", "Earth", "Water",
     "Wind", "Blood", "Shield", "Glow", "Misc" }
+ns.FX_ENABLED = false
 local frames = {}
 function ns.FX_Filter(tag, search)
     local out = {}
@@ -57,7 +58,7 @@ local function Muted()
 end
 ns.Effects_Muted = Muted
 function ns.Effects_Apply()
-    local list = (ns.db and ns.db.fx and ns.db.fx.list) or {}
+    local list = (ns.FX_ENABLED and ns.db and ns.db.fx and ns.db.fx.list) or {}
     for i, fx in ipairs(list) do
         local m = frames[i] or Build(i)
         local anchor = Anchor(fx.anchor)
@@ -118,9 +119,8 @@ function ns.Effects_Remove(i)
     for _, m in pairs(frames) do m.fxId = nil end
     ns.Effects_Apply()
 end
-local ticker = CreateFrame("Frame")
-local acc = 0
-ns.Tick.Every("effects:ticker", 0.1, function(_, dt)
+ns.Tick.Every("effects:ticker", 0.1, function()
+    if not ns.FX_ENABLED then return end
     local list = ns.db and ns.db.fx and ns.db.fx.list
     if not list or not ns.FX_Check then return end
     local preview = ns.Preview and ns.Preview()
@@ -207,10 +207,8 @@ local function Handle(i)
     handles[i] = h
     return h
 end
-local hacc = 0
-local hdriver = CreateFrame("Frame")
-ns.Tick.Every("effects:hdriver", 0.1, function(_, dt)
-    local list = (ns.db and ns.db.fx and ns.db.fx.list) or {}
+ns.Tick.Every("effects:hdriver", 0.1, function()
+    local list = (ns.FX_ENABLED and ns.db and ns.db.fx and ns.db.fx.list) or {}
     local unlocked = ns.state and ns.state.unlocked
     local r, g, b = Accent()
     for i, fx in ipairs(list) do

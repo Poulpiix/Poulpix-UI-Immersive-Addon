@@ -267,10 +267,6 @@ function H.ThemeRefreshIcon(icon)
     end
 end
 H.aucHooked = setmetatable({}, { __mode = "k" })
--- The buy confirmation of the auction house: its "price updated" notice is placed above the game's
--- hidden OK button, whose position is not kept up to date while it is hidden, so the notice landed
--- on the Buy now and Cancel buttons. It is put back where the game means it, above the buttons. The
--- dialog has no title, so the title strip of the window theme is left out.
 local function BuyNotice(bd)
     if not ThemeOn("win") then return end
     local d = decor[bd]
@@ -346,9 +342,6 @@ function H.PopupFit(f, d)
     if not (d and d.bg) or not ThemeOn("win") then return end
     local fTop, fH, fW = Call(f, "GetTop"), Num(Call(f, "GetHeight"), 0), Num(Call(f, "GetWidth"), 0)
     if type(fTop) ~= "number" or fH <= 0 then return end
-    -- the warning icon (destroy an item...): the game centres it on the whole popup, which is taller than its
-    -- text and buttons, so it hung under them; it goes on the left, centred on the message and the buttons
-    -- under it (from the top of the text to the bottom of the lowest shown button)
     local icon, msg = rawget(f, "AlertIcon"), rawget(f, "Text")
     if type(icon) == "table" and type(msg) == "table" and Call(icon, "IsShown") and not (InCombatLockdown() and Call(f, "IsProtected")) then
         local mt, mb = Call(msg, "GetTop"), Call(msg, "GetBottom")
@@ -460,7 +453,7 @@ function H.StaticPopupFix(f, d)
     end
     local n = Call(f, "GetName")
     local cont = rawget(f, "ButtonContainer")
-    for _, k in ipairs({ "Button1", "Button2", "Button3", "Button4", "ExtraButton" }) do
+    for _, k in ipairs({ "Button1", "Button2", "Button3", "Button4", "ExtraButton", "acceptButton", "altButton", "cancelButton" }) do
         local b = (type(cont) == "table" and rawget(cont, k)) or rawget(f, k) or (type(n) == "string" and _G[n .. k])
         if type(b) == "table" and SK.DressButton then
             for t in pairs(StateTextures(b)) do Fade(t) end
@@ -525,7 +518,6 @@ local function AfterTree(f, opts)
 end
 local function DressWindow(f, opts)
     opts = opts or {}
-    -- a frame already dressed as a tooltip has no window parts (titleBg...): leave it to the tooltip theme
     if decor[f] and not decor[f].titleBg and not opts.sub then return end
     local on = ThemeOn("win")
     if on and not (H.reshow and opts.done) then
@@ -655,7 +647,7 @@ local function DressWindow(f, opts)
             pcall(H.PopupClose, f, decor[f])
         end
         local pn = Call(f, "GetName")
-        if type(pn) == "string" and pn:find("^StaticPopup%d+$") then pcall(H.StaticPopupFix, f, decor[f]) end
+        if type(pn) == "string" and (pn:find("^StaticPopup%d+$") or pn:find("^AuctionatorDialog%d+$")) then pcall(H.StaticPopupFix, f, decor[f]) end
     end
     if on then
         if f == _G.CharacterFrame then

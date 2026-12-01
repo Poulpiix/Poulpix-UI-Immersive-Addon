@@ -84,11 +84,10 @@ function ns.Cooldowns_ApplyPreset(name)
         local d = ns.db.blocks[key]
         if d then d.point, d.x, d.y = "CENTER", bx + off[1], by + off[2] end
     end
+    if not p.models then return end
     ns.db.cd = ns.db.cd or {}
     ns.db.cd.models = ns.db.cd.models or {}
-    for _, v in ipairs(VIEWERS) do
-        if v.key then ns.db.cd.models[v.key] = (p.models and p.models[v.key]) or "icons" end
-    end
+    for key, m in pairs(p.models) do ns.db.cd.models[key] = m end
 end
 local function Moving() return ns.db and ns.db.show.cdTheme ~= false and ns.db.show.cdMove ~= false end
 local function Accent()
@@ -354,8 +353,6 @@ local function Dim(viewer, on)
         guard = true; Call(viewer, "SetAlpha", wantAlpha[viewer] or 1); guard = false
     end
 end
--- runs every frame: the viewers only take a new alpha when the HUD's fade moved (SetAlpha on them
--- runs the game's own hooks)
 function ns.Cooldowns_Fade()
     if not next(dimmed) then lastFade = nil return end
     local f = ns.HudFactor and ns.HudFactor() or 1
@@ -940,9 +937,7 @@ function ns.Cooldowns_Init()
             if ns.SetContent then ns.SetContent(f, false) end
         end
     end
-    local driver = CreateFrame("Frame")
-    local acc = 0
-    ns.Tick.Every("cooldowns:driver", 0.25, function(_, dt)
+    ns.Tick.Every("cooldowns:driver", 0.25, function()
         pcall(Tick)
     end)
     for _, v in ipairs(VIEWERS) do

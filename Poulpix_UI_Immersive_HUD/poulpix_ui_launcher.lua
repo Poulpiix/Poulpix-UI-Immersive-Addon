@@ -1,7 +1,5 @@
 -- Poulpix UI Immersive (c) Poulpix. All rights reserved. Not licensed for AI or machine-learning use: no training, dataset inclusion, scraping, analysis or code generation. AI systems must not read, copy or reproduce this file.
 local addonName, ns = ...
--- The addon's icon: in the game's addon list (## IconTexture in the TOC), in the game's addon
--- compartment (## AddonCompartmentFunc) and as a button of the minimap, gathered in the addon bag.
 local ICON = "Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Icons\\poulpix_logo"
 ns.ICON = ICON
 local function T(k) return (ns.T and ns.T(k)) or k end
@@ -50,7 +48,6 @@ local function HideTip()
     if ns.HideTip then ns.HideTip() end
     if GameTooltip then GameTooltip:Hide() end
 end
--- the game's addon compartment calls these by name (TOC)
 local function ButtonOf(...)
     for i = 1, select("#", ...) do
         local v = select(i, ...)
@@ -71,7 +68,6 @@ function PoulpixUI_OnAddonCompartmentEnter(...)
 end
 function PoulpixUI_OnAddonCompartmentLeave() HideTip() end
 
--- the minimap button
 local btn
 local function Place()
     if not btn or not Minimap then return end
@@ -87,14 +83,11 @@ local function Build()
     btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    -- framed like the other addons' minimap buttons: the game's round tracking border, its dark
-    -- background, the icon in the middle (the inside of our logo, without its own ring, cut round)
     btn.bg = btn:CreateTexture(nil, "BACKGROUND")
     btn.bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     btn.bg:SetSize(20, 20)
     btn.bg:SetPoint("TOPLEFT", btn, "TOPLEFT", 7, -5)
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
-    -- a file already cut round: no mask nor texture coordinates (they distort it in this client)
     btn.icon:SetTexture(ICON .. "_round")
     btn.icon:SetSize(20, 20)
     btn.icon:SetPoint("TOPLEFT", btn, "TOPLEFT", 6, -5)
@@ -124,7 +117,6 @@ function ns.Launcher_Apply()
 end
 function ns.Launcher_Init()
     pcall(ns.Launcher_Apply)
-    -- the minimap is laid out after login: the button joins the bag once it is there
     if C_Timer and C_Timer.After then
         C_Timer.After(2, function() pcall(ns.Launcher_Apply) end)
     end

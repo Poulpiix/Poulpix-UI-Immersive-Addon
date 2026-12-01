@@ -5,7 +5,6 @@ local GOLD_R, GOLD_G, GOLD_B = 0.95, 0.85, 0.55
 local WIN_W, WIN_H = 940, 700
 local NAV_W = 200
 local HEAD_H = 72
--- the addon's logo (the same as on the minimap button and in the addon list), shown in its own colours
 local LOGO = "Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Icons\\poulpix_logo.tga"
 local LOGO_SIZE = 72
 local NAV_TOP = 166
@@ -50,9 +49,9 @@ local ICON_POS_ITEMS = {
     { "topright", "Above right" }, { "bottomleft", "Below left" }, { "bottomright", "Below right" }, { "inside", "Inside the bar" },
 }
 local ICON_COLOR_ITEMS = { { "class", "Class colour" }, { "gold", "Gold" }, { "white", "White" }, { "custom", "Custom colour" } }
-local XP_STYLE_ITEMS = { { "icon", "Fills the class icon" }, { "line", "Line" }, { "ring", "Ring that fills" }, { "disc", "Orb that fills" } }
 local XP_SOURCE_ITEMS = { { "xp", "Experience" }, { "rep", "Reputation (watched faction)" },
     { "auto", "Reputation after a gain and at maximum level" } }
+local REP_COLOR_ITEMS = { { "standing", "Faction standing colour" }, { "custom", "Custom colour" } }
 local XP_TEXT_ITEMS = { { "none", "None" }, { "currentMax", "Current / max" }, { "currentMaxPct", "Current / max (percent)" },
     { "percent", "Percent" } }
 local XP_POS_ITEMS = { { "center", "Center" }, { "above", "Above" }, { "below", "Below" }, { "left", "Left" }, { "right", "Right" } }
@@ -94,7 +93,7 @@ local COLOR_LIST = {
     { "combo", "Combo points" }, { "cast", "Cast bar" }, { "castLocked", "Cast bar (cannot be interrupted)" },
     { "castKickReady", "Cast bar (your interrupt ready)" }, { "castKickLater", "Cast bar (your interrupt not ready)" },
     { "plateAggro", "Nameplate: you have aggro" }, { "plateAggroLosing", "Nameplate: losing aggro" }, { "plateNoAggro", "Nameplate: no aggro" },
-    { "xp", "XP bar" }, { "xpRested", "XP bar (rested)" },
+    { "xp", "XP bar" }, { "xpRested", "XP bar (rested)" }, { "xpRep", "Reputation bar" },
     { "targetHostile", "Target hostile" }, { "targetNeutral", "Target neutral" }, { "targetFriendly", "Target friendly" },
     { "questTitle", "Quest title" }, { "questObjective", "Quest objective" }, { "prompt", "Prompt text" },
     { "menuBg", "Window background" }, { "menuInset", "Window panels and title bar" },
@@ -109,7 +108,7 @@ local COLOR_LIST = {
 local LOOK_FAMILIES = {
     { label = "Player", blocks = { "player", "icon", "power", "combo", "cast", "pbuffs", "pdebuffs", "xp", "groupBadge", "petHp" },
       colors = { "health", "healthLow", "healthBg", "trail", "mana", "rage", "energy", "focus", "combo", "cast", "castLocked",
-          "xp", "xpRested", "absorb", "incomingHeal", "icon" } },
+          "xp", "xpRested", "xpRep", "absorb", "incomingHeal", "icon" } },
     { label = "Target", blocks = { "target", "tcast", "tbuffs", "tdebuffs", "tot" },
       colors = { "targetHostile", "targetNeutral", "targetFriendly", "borderRare", "borderElite", "borderBoss", "borderBoss2",
           "castKickReady", "castKickLater" } },
@@ -119,12 +118,12 @@ local LOOK_FAMILIES = {
     { label = "Cooldowns", blocks = { "cdEssential", "cdUtility", "cdBuffs" } },
     { label = "Combat tools", blocks = { "threat", "swing", "callTotems", "kick" } },
     { label = "Tools", blocks = { "lootFeed", "junk", "fps", "dataBar" } },
-    { label = "HUD extras", blocks = { "selfText", "alerts", "mobility", "crosshair" } },
+    { label = "HUD extras", blocks = { "alerts", "mobility", "crosshair" } },
     { label = "Minimap, menu & quests", blocks = { "minimap", "clock", "micro", "bags", "quest", "prompts", "location", "flight", "mirror" },
       colors = { "questTitle", "questObjective", "prompt", "location", "waypoint", "minimapBorder", "mirrorBreath", "mirrorFatigue", "mirrorFeign" } },
     { label = "Blizzard windows", windows = true, colors = { "menuBg", "menuInset", "menuBorder", "menuTitle", "menuText" } },
 }
-local LOOK_NO_BG = { chatFrame = true, damageMeter = true, lootRoll = true }
+local LOOK_NO_BG = { chatFrame = true, damageMeter = true, lootRoll = true, selfText = true }
 local CATEGORIES = {
     { key = "general", label = "General" },
     { key = "profiles", label = "Profiles" },
@@ -138,17 +137,18 @@ local CATEGORIES = {
     { key = "bars", label = "Action bars" },
     { key = "cooldowns", label = "Cooldowns" },
     { key = "combat", label = "Combat tools" },
-    { key = "minimap", label = "Minimap, menu & quests" },
+    { key = "hud", label = "HUD and alerts" },
+    { key = "minimap", label = "Minimap and menu" },
+    { key = "quests", label = "Quests" },
     { key = "chat", label = "Chat" },
     { key = "meter", label = "Damage meter" },
     { key = "bags", label = "Bags" },
     { key = "gear", label = "Gear judge" },
     { key = "camera", label = "Camera" },
     { key = "world", label = "Waypoints & world" },
-    { key = "tools", label = "Tools" },
-    { key = "fx", label = "Effects" },
-    { key = "positions", label = "Positions" },
-    { key = "layers", label = "Layers" },
+    { key = "tools", label = "Automations" },
+    { key = "info", label = "Information" },
+    { key = "placement", label = "Placement" },
 }
 local function Live(key)
     return setmetatable({}, {
@@ -846,6 +846,8 @@ PAGES.windows = function(B, db)
         end, Win)
     B.Check("Use the HUD font in the Blizzard windows", S("windowFonts"), SS("windowFonts"), Win)
     B.Check("Character sheet in three columns: equipment, model, every stat", S("charStats"), SS("charStats"), Win)
+    B.Check("Theme the DungeonJournal addon", S("skinDJournal"), SS("skinDJournal"), Win)
+    B.Check("Theme the Crafter's Journal addon", S("skinCJournal"), SS("skinCJournal"), Win)
     B.Check("Windows can be moved (drag them)", S("moveWindows"), SS("moveWindows"))
     B.Button("Reset window positions", function() if ns.Skin_ResetPositions then ns.Skin_ResetPositions() end end,
         function() return db.show.moveWindows end)
@@ -897,6 +899,8 @@ PAGES.windows = function(B, db)
     B.Dropdown("Tooltip health bar", STROKES, function() return db.global.tipBar or "brush_dry" end,
         function(v) db.global.tipBar = v end, function() return db.show.skinTooltips end)
     B.Check("Tooltips follow the mouse cursor", S("cursorTooltips"), SS("cursorTooltips"))
+    B.Check("Skill needed by herbs and ore veins", function() return db.tools.gatherSkill end, function(v) db.tools.gatherSkill = v end)
+    B.Check("Shorter stat lines on items", function() return db.tools.shortStats end, function(v) db.tools.shortStats = v end)
 end
 PAGES.profiles = function(B, db)
     B.Section("Profiles")
@@ -1006,7 +1010,7 @@ PAGES.player = function(B, db)
     B.Slider("Combo point width", CB("width"), CBS("width"), 4, 60, 1, "%d")
     B.Slider("Combo point height", CB("height"), CBS("height"), 2, 60, 1, "%d")
     B.Slider("Gap between combo points", CB("gap"), CBS("gap"), 0, 30, 1, "%d")
-    local function Attached() return (cb.pos or "below") ~= "free" end
+    local function ComboAttached() return (cb.pos or "below") ~= "free" end
     B.Dropdown("Place of the combo points", { { "below", "Below the resource bar" }, { "above", "Above the resource bar" },
         { "free", "Free element (Unlock and move)" } },
         function() return cb.pos or "below" end, function(v)
@@ -1017,11 +1021,11 @@ PAGES.player = function(B, db)
         ns.reopenOptions = true
         ns.Unlock()
         if not ns.state.unlocked then ns.reopenOptions = nil end
-    end, function() return not Attached() end)
+    end, function() return not ComboAttached() end)
     B.Slider("Scale of the combo points", function() return db.blocks.combo.scale or 1 end,
-        function(v) db.blocks.combo.scale = v end, 0.5, 3, 0.05, "%.2f", function() return not Attached() end)
-    B.Slider("Horizontal offset", CB("x"), CBS("x"), -100, 100, 1, "%d", Attached)
-    B.Slider("Vertical offset", CB("y"), CBS("y"), -60, 60, 1, "%d", Attached)
+        function(v) db.blocks.combo.scale = v end, 0.5, 3, 0.05, "%.2f", function() return not ComboAttached() end)
+    B.Slider("Horizontal offset", CB("x"), CBS("x"), -100, 100, 1, "%d", ComboAttached)
+    B.Slider("Vertical offset", CB("y"), CBS("y"), -60, 60, 1, "%d", ComboAttached)
     B.Section("Cast bar")
     local function Cast() return db.show.castbar end
     B.Check("Replace cast bar", S("castbar"), SS("castbar"))
@@ -1074,13 +1078,23 @@ PAGES.player = function(B, db)
     B.Check("Show XP bar", S("xp"), SS("xp"))
     B.Row()
     B.Dropdown("The element shows", XP_SOURCE_ITEMS, function() return x.source or "xp" end, function(v) x.source = v end, XP)
-    B.Dropdown("Style", XP_STYLE_ITEMS, function() return x.style or "line" end, function(v) x.style = v end, XP)
-    B.Slider("Circle size", function() return x.size end, function(v) x.size = v end, 24, 200, 2, "%d",
-        function() return XP() and (x.style == "ring" or x.style == "disc") end)
+    local function Rep() return XP() and (x.source or "xp") ~= "xp" end
+    B.Dropdown("Reputation colour", REP_COLOR_ITEMS, function() return x.repColor or "standing" end, function(v) x.repColor = v end, Rep)
+    B.Color("xpRep", "Custom reputation colour", function() return Rep() and x.repColor == "custom" end)
+    local XP_SHAPES = { { "icon", "Fills the class icon" } }
+    for _, it in ipairs(BAR_SHAPE_ITEMS) do XP_SHAPES[#XP_SHAPES + 1] = it end
+    XP_SHAPES[#XP_SHAPES + 1] = { "ring", "Ring that fills" }
+    local function XS() return ns.XPStyle and ns.XPStyle(x) or (x.style or "icon") end
+    B.Dropdown("XP bar shape", XP_SHAPES, XS, function(v) x.style = v end, XP)
+    B.Slider("Circle size", function() return x.size or 64 end, function(v) x.size = v end, 16, 200, 2, "%d",
+        function() return XP() and (XS() == "ring" or ns.IsOrbShape(XS())) end)
     B.Dropdown("XP text", XP_TEXT_ITEMS, function() return x.textFormat or "none" end, function(v) x.textFormat = v end, XP)
     local function HasText() return XP() and (x.textFormat or "none") ~= "none" end
     B.Dropdown("Text position", XP_POS_ITEMS,
-        function() return x.textPos or (((x.style or "line") == "line") and "above" or "center") end,
+        function()
+            local st = XS()
+            return x.textPos or ((st ~= "icon" and st ~= "ring" and not ns.IsOrbShape(st)) and "above" or "center")
+        end,
         function(v) x.textPos = v end, HasText)
     B.Slider("XP text size", function() return x.textSize end, function(v) x.textSize = v end, 8, 20, 1, "%d", HasText)
     B.Section("Your buffs")
@@ -1164,6 +1178,8 @@ PAGES.group = function(B, db)
     local function On() return db.show.skinGroup ~= false end
     B.Section("Group and raid frames")
     B.Check("Theme the group and raid frames", S("skinGroup"), SS("skinGroup"))
+    B.Check("Group tools panel in the addon's style (replaces the game's raid manager)", function() return db.show.raidTools ~= false end,
+        function(v) db.show.raidTools = v; if ns.RaidTools_Apply then pcall(ns.RaidTools_Apply) end end)
     B.Check("Place the group and raid frames with the addon elements (Unlock and move)", S("groupMove"), SS("groupMove"))
     B.Button("Move the group and raid frames", function()
         ns.reopenOptions = true
@@ -1174,6 +1190,12 @@ PAGES.group = function(B, db)
         function() return not db.global.alwaysVisible end)
     B.Note("Group frames note")
     B.Section("Look of the group frames")
+    local function Move() return db.show.groupMove ~= false end
+    B.Slider("Scale of the group frames", function() return db.blocks.groupFrames.scale or 1 end,
+        function(v) db.blocks.groupFrames.scale = v end, 0.5, 2, 0.05, "%.2f", Move)
+    B.Slider("Scale of the raid frames", function() return db.blocks.raidFrames.scale or 1 end,
+        function(v) db.blocks.raidFrames.scale = v end, 0.5, 2, 0.05, "%.2f", Move)
+    B.Note("Group frames size note")
     local BARS = {}
     for _, it in ipairs(BAR_SHAPE_ITEMS) do
         if it[1] ~= "circle" and not tostring(it[1]):find("^orb_") then BARS[#BARS + 1] = it end
@@ -1207,12 +1229,6 @@ PAGES.group = function(B, db)
     B.Dropdown("Debuffs of the group frames", AURA_POS, function() return db.global.groupDebuffPos or "game" end, GS("groupDebuffPos"), On)
     B.Dropdown("Aura shape of the group frames", ns.SHAPE_ITEMS, function() return ns.ShapeOf(db.global.groupAuraShape) end,
         GS("groupAuraShape"), On)
-    B.Section("Placement of the group frames")
-    local function Move() return db.show.groupMove ~= false end
-    B.Slider("Scale of the group frames", function() return db.blocks.groupFrames.scale or 1 end,
-        function(v) db.blocks.groupFrames.scale = v end, 0.5, 2, 0.05, "%.2f", Move)
-    B.Slider("Scale of the raid frames", function() return db.blocks.raidFrames.scale or 1 end,
-        function(v) db.blocks.raidFrames.scale = v end, 0.5, 2, 0.05, "%.2f", Move)
     B.Section("Sample group")
     B.Dropdown("Size of the sample group", { { 5, "5 (group)" }, { 10, "10 (raid)" }, { 20, "20 (raid)" }, { 40, "40 (raid)" } },
         function() return db.global.groupSample or 5 end, GS("groupSample"))
@@ -1383,7 +1399,6 @@ PAGES.plates = function(B, db)
     B.Section("Name and level")
     B.Dropdown("Level on the nameplates", { { "hidden", "Hidden" }, { "name", "Before the name" } },
         function() return db.show.plateLevel or "hidden" end, function(v) db.show.plateLevel = v end, On)
-    B.Check("Class icon on player nameplates", S("plateClass"), SS("plateClass"), On)
     B.Section("Faction emblem")
     B.Check("Horde or Alliance emblem above the players of the other faction", function() return db.show.plateFaction ~= false end,
         function(v) db.show.plateFaction = v end, On)
@@ -1436,6 +1451,8 @@ PAGES.plates = function(B, db)
         { "always", "Always" } }
     local PET_MODES = { { "never", "Never" }, { "mine", "My pet only" }, { "group", "Mine and my group's" }, { "always", "Always" } }
     B.Section("Friendly players")
+    B.Check("Players' surname after the first name", function() return db.show.fullName ~= false end,
+        function(v) db.show.fullName = v end, On)
     B.Dropdown("Health bar", FRIEND_MODES, function() return db.show.friendlyBars or "group" end,
         function(v) db.show.friendlyBars = v end, Friendly)
     B.Dropdown("Buffs and debuffs", FRIEND_MODES, function() return db.show.friendlyAuras or "group" end,
@@ -1462,6 +1479,8 @@ PAGES.plates = function(B, db)
     B.Section("Friendly NPCs")
     B.Dropdown("Health bar", KIND_MODES, function() return db.show.npcBars or (db.show.plateNPCHealth and "always" or "never") end,
         function(v) db.show.npcBars = v; db.show.plateNPCHealth = (v == "always") end, Friendly)
+    B.Check("Title under the name (blacksmith, merchant…)", function() return db.show.plateNpcTitle ~= false end,
+        function(v) db.show.plateNpcTitle = v end, Friendly)
     B.Dropdown("Buffs and debuffs", KIND_MODES, function() return db.show.npcAuras or "always" end,
         function(v) db.show.npcAuras = v end, Friendly)
     B.Section("Buffs")
@@ -1604,48 +1623,6 @@ PAGES.combat = function(B, db)
     B.Note("Interrupt bar note")
     B.Slider("Width", function() return db.blocks.kick.width end, function(v) db.blocks.kick.width = v end, 100, 400, 1, "%d", KB)
     B.Slider("Bar height", function() return db.blocks.kick.height end, function(v) db.blocks.kick.height = v end, 8, 30, 1, "%d", KB)
-    local function HP() return ns.db.hp end
-    local function HG(k) return function() return HP()[k] end end
-    local function HGT(k) return function() return HP()[k] ~= false end end
-    local function HS(k) return function(v) HP()[k] = v end end
-    B.Section("Combat text")
-    B.Note("Combat text note")
-    B.Check("Combat text above your character (element)", HG("selfText"), HS("selfText"))
-    B.Button("Move the combat text", Move, HG("selfText"), false, false)
-    B.Check("Damage taken", HGT("stDamage"), HS("stDamage"), HG("selfText"))
-    B.Check("Heals and resources received", HGT("stHeal"), HS("stHeal"), HG("selfText"))
-    B.Check("Dodges, parries, misses", HGT("stMiss"), HS("stMiss"), HG("selfText"))
-    B.Check("Your pet too", HG("stPet"), HS("stPet"), HG("selfText"))
-    B.Slider("Text size", function() return HP().stSize or 16 end, HS("stSize"), 10, 32, 1, "%d", HG("selfText"))
-    B.Slider("Time on screen (s)", function() return HP().stTime or 1.5 end, HS("stTime"), 0.5, 4, 0.1, "%.1f", HG("selfText"))
-    B.Section("Alerts")
-    B.Check("Alerts in the middle of the screen (element)", HG("alerts"), HS("alerts"))
-    B.Button("Move the alerts", Move, HG("alerts"), false, false)
-    B.Check("Low health", HGT("alHealth"), HS("alHealth"), HG("alerts"))
-    B.Slider("Low health under (%)", function() return HP().alHealthPct or 30 end, HS("alHealthPct"), 5, 80, 5, "%d", HG("alerts"))
-    B.Check("Low mana", HGT("alMana"), HS("alMana"), HG("alerts"))
-    B.Slider("Low mana under (%)", function() return HP().alManaPct or 20 end, HS("alManaPct"), 5, 80, 5, "%d", HG("alerts"))
-    B.Check("You have the aggro (in a group)", HGT("alAggro"), HS("alAggro"), HG("alerts"))
-    B.Check("A movement spell is ready again", HGT("alMobility"), HS("alMobility"), HG("alerts"))
-    B.Check("Sound with the alerts", HG("alSound"), HS("alSound"), HG("alerts"))
-    B.Slider("Text size", function() return HP().alSize or 24 end, HS("alSize"), 14, 48, 1, "%d", HG("alerts"))
-    B.Section("Movement spells")
-    B.Note("Movement spells note")
-    B.Check("Your movement spells and their cooldown (element)", HG("mobility"), HS("mobility"))
-    B.Button("Move the movement spells", Move, HG("mobility"), false, false)
-    B.Check("Only while on cooldown", HG("mobOnlyCd"), HS("mobOnlyCd"), HG("mobility"))
-    B.Slider("Icon size", function() return HP().mobSize or 30 end, HS("mobSize"), 16, 56, 1, "%d", HG("mobility"))
-    B.Section("Crosshair")
-    B.Check("Crosshair on your character (element)", HG("crosshair"), HS("crosshair"))
-    B.Button("Move the crosshair", Move, HG("crosshair"), false, false)
-    B.Check("Only in combat", HGT("chCombat"), HS("chCombat"), HG("crosshair"))
-    B.Check("Dot in the middle", HGT("chDot"), HS("chDot"), HG("crosshair"))
-    B.Dropdown("Colour", { { "class", "Class colour" }, { "white", "White" }, { "red", "Red" } },
-        function() return HP().chColour or "class" end, HS("chColour"), HG("crosshair"))
-    B.Slider("Size", function() return HP().chSize or 12 end, HS("chSize"), 6, 40, 1, "%d", HG("crosshair"))
-    B.Slider("Thickness", function() return HP().chThick or 2 end, HS("chThick"), 1, 6, 1, "%d", HG("crosshair"))
-    B.Slider("Gap in the middle", function() return HP().chGap or 3 end, HS("chGap"), 0, 12, 1, "%d", HG("crosshair"))
-    B.Slider("Opacity", function() return HP().chAlpha or 0.8 end, HS("chAlpha"), 0.1, 1, 0.05, "%.2f", HG("crosshair"))
 end
 PAGES.cooldowns = function(B, db)
     local G, GS, S, SS = Getters(db)
@@ -1725,6 +1702,12 @@ PAGES.minimap = function(B, db)
     B.Button("Put the mail icon back on the minimap", function()
         if ns.Frames_MinimapMailBack then ns.Frames_MinimapMailBack() end
     end, On)
+    B.Check("Music player near the minimap (an arrow opens it)", function() return db.show.musicPlayer ~= false end,
+        function(v) db.show.musicPlayer = v; if ns.Music_Place then pcall(ns.Music_Place) end end)
+    B.Note("Music player note")
+    B.Button("Put the music arrow back on the minimap", function()
+        if ns.Music_PlaceBack then ns.Music_PlaceBack() end
+    end, function() return On() and db.show.musicPlayer ~= false end)
     local ms = Live("minimapShape")
     B.Dropdown("Minimap shape", { { "round", "Round" }, { "square", "Square" }, { "rect", "Rectangle" } },
         function() return ms.shape end, function(v) ms.shape = v end, On)
@@ -1763,24 +1746,57 @@ PAGES.minimap = function(B, db)
         0, 24, 1, "%d", function() return db.show.micro end)
     B.Slider("Bag icon size", function() return db.blocks.bags.width end, function(v) db.blocks.bags.width = v end,
         20, 56, 1, "%d", function() return db.show.bags end)
-    B.Section("Quests and prompts")
-    B.Check("Show quest tracker", S("tracker"), SS("tracker"))
-    local function QB() return ns.db.blocks.quest end
-    B.Dropdown("Quest tracker alignment", { { "right", "Right" }, { "left", "Left" } },
-        function() return QB().align or "right" end,
-        function(v)
-            local qb = QB()
-            qb.align = v
-            local f = ns.blocks and ns.blocks.quest
-            if f and ns.Frames_QuestTopAnchor then
-                local p2, x2, y2 = ns.Frames_QuestTopAnchor(f)
-                if p2 then qb.point, qb.x, qb.y = p2, x2, y2 end
-            end
-        end, function() return db.show.tracker end)
-    B.Slider("Quests shown at most", function() return QB().max or 12 end, function(v) QB().max = v end,
-        1, 12, 1, "%d", function() return db.show.tracker end)
-    B.Dropdown("Quest item shape", ns.SHAPE_ITEMS, function() return ns.ShapeOf(QB().shape) end, function(v) QB().shape = v end,
-        function() return db.show.tracker end)
+end
+PAGES.hud = function(B, db)
+    local G, GS, S, SS = Getters(db)
+    local function Move()
+        ns.reopenOptions = true
+        ns.Unlock()
+        if not ns.state.unlocked then ns.reopenOptions = nil end
+    end
+    local function HP() return ns.db.hp end
+    local function HG(k) return function() return HP()[k] end end
+    local function HGT(k) return function() return HP()[k] ~= false end end
+    local function HS(k) return function(v) HP()[k] = v end end
+    B.Section("Combat text")
+    B.Note("Combat text note")
+    B.Check("Combat text above your character (element)", HG("selfText"), HS("selfText"))
+    B.Button("Move the combat text", Move, HG("selfText"), false, false)
+    B.Check("Damage taken", HGT("stDamage"), HS("stDamage"), HG("selfText"))
+    B.Check("Heals and resources received", HGT("stHeal"), HS("stHeal"), HG("selfText"))
+    B.Check("Dodges, parries, misses", HGT("stMiss"), HS("stMiss"), HG("selfText"))
+    B.Check("Your pet too", HG("stPet"), HS("stPet"), HG("selfText"))
+    B.Slider("Text size", function() return HP().stSize or 16 end, HS("stSize"), 10, 32, 1, "%d", HG("selfText"))
+    B.Slider("Time on screen (s)", function() return HP().stTime or 1.5 end, HS("stTime"), 0.5, 4, 0.1, "%.1f", HG("selfText"))
+    B.Section("Alerts")
+    B.Check("Alerts in the middle of the screen (element)", HG("alerts"), HS("alerts"))
+    B.Button("Move the alerts", Move, HG("alerts"), false, false)
+    B.Check("Low health", HGT("alHealth"), HS("alHealth"), HG("alerts"))
+    B.Slider("Low health under (%)", function() return HP().alHealthPct or 30 end, HS("alHealthPct"), 5, 80, 5, "%d", HG("alerts"))
+    B.Check("Low mana", HGT("alMana"), HS("alMana"), HG("alerts"))
+    B.Slider("Low mana under (%)", function() return HP().alManaPct or 20 end, HS("alManaPct"), 5, 80, 5, "%d", HG("alerts"))
+    B.Check("You have the aggro (in a group)", HGT("alAggro"), HS("alAggro"), HG("alerts"))
+    B.Check("A movement spell is ready again", HGT("alMobility"), HS("alMobility"), HG("alerts"))
+    B.Check("Sound with the alerts", HG("alSound"), HS("alSound"), HG("alerts"))
+    B.Slider("Text size", function() return HP().alSize or 24 end, HS("alSize"), 14, 48, 1, "%d", HG("alerts"))
+    B.Section("Movement spells")
+    B.Note("Movement spells note")
+    B.Check("Your movement spells and their cooldown (element)", HG("mobility"), HS("mobility"))
+    B.Button("Move the movement spells", Move, HG("mobility"), false, false)
+    B.Check("Only while on cooldown", HG("mobOnlyCd"), HS("mobOnlyCd"), HG("mobility"))
+    B.Slider("Icon size", function() return HP().mobSize or 30 end, HS("mobSize"), 16, 56, 1, "%d", HG("mobility"))
+    B.Section("Crosshair")
+    B.Check("Crosshair on your character (element)", HG("crosshair"), HS("crosshair"))
+    B.Button("Move the crosshair", Move, HG("crosshair"), false, false)
+    B.Check("Only in combat", HGT("chCombat"), HS("chCombat"), HG("crosshair"))
+    B.Check("Dot in the middle", HGT("chDot"), HS("chDot"), HG("crosshair"))
+    B.Dropdown("Colour", { { "class", "Class colour" }, { "white", "White" }, { "red", "Red" } },
+        function() return HP().chColour or "class" end, HS("chColour"), HG("crosshair"))
+    B.Slider("Size", function() return HP().chSize or 12 end, HS("chSize"), 6, 40, 1, "%d", HG("crosshair"))
+    B.Slider("Thickness", function() return HP().chThick or 2 end, HS("chThick"), 1, 6, 1, "%d", HG("crosshair"))
+    B.Slider("Gap in the middle", function() return HP().chGap or 3 end, HS("chGap"), 0, 12, 1, "%d", HG("crosshair"))
+    B.Slider("Opacity", function() return HP().chAlpha or 0.8 end, HS("chAlpha"), 0.1, 1, 0.05, "%.2f", HG("crosshair"))
+    B.Section("Prompts and reminders")
     B.Check("Show prompts", S("prompts"), SS("prompts"))
     local function Rem() return db.show.prompts and db.show.reminders end
     B.Check("Class reminders (missing buff, pet, poison)", S("reminders"), SS("reminders"), function() return db.show.prompts end)
@@ -1800,6 +1816,29 @@ PAGES.minimap = function(B, db)
     B.Check("Repair prompt when gear is worn out", S("repairPrompt"), SS("repairPrompt"), function() return db.show.prompts end)
     B.Slider("Repair prompt under (%)", G("repairThreshold"), GS("repairThreshold"), 5, 90, 5, "%d",
         function() return db.show.prompts and db.show.repairPrompt end)
+end
+PAGES.quests = function(B, db)
+    local G, GS, S, SS = Getters(db)
+    B.Section("Quest tracker")
+    B.Check("Show quest tracker", S("tracker"), SS("tracker"))
+    local function QB() return ns.db.blocks.quest end
+    B.Dropdown("Quest tracker alignment", { { "right", "Right" }, { "left", "Left" } },
+        function() return QB().align or "right" end,
+        function(v)
+            local qb = QB()
+            qb.align = v
+            local f = ns.blocks and ns.blocks.quest
+            if f and ns.Frames_QuestTopAnchor then
+                local p2, x2, y2 = ns.Frames_QuestTopAnchor(f)
+                if p2 then qb.point, qb.x, qb.y = p2, x2, y2 end
+            end
+        end, function() return db.show.tracker end)
+    B.Slider("Quests shown at most", function() return math.min(5, QB().max or 5) end, function(v) QB().max = v end,
+        1, 5, 1, "%d", function() return db.show.tracker end)
+    B.Check("Group the quests by zone (click a zone to fold it)", function() return db.show.questZones ~= false end,
+        function(v) db.show.questZones = v end, function() return db.show.tracker end)
+    B.Dropdown("Quest item shape", ns.SHAPE_ITEMS, function() return ns.ShapeOf(QB().shape) end, function(v) QB().shape = v end,
+        function() return db.show.tracker end)
     local function QP() return ns.db.qp end
     local function QG(k) return function() return QP()[k] end end
     local function QS(k) return function(v) QP()[k] = v end end
@@ -1821,6 +1860,8 @@ PAGES.minimap = function(B, db)
     B.Check("In a raid too", QG("announceRaid"), QS("announceRaid"), function() return (QP().announce or "off") ~= "off" end)
     B.Check("Accept quests (Shift held: no)", QG("autoAccept"), QS("autoAccept"))
     B.Check("Turn in completed quests (Shift held: no)", QG("autoTurnIn"), QS("autoTurnIn"))
+    B.Check("Quest items to loot always sparkle", function() return QP().lootSparkle ~= false end, QS("lootSparkle"))
+    B.Check("Mark the reward that sells for most", function() return db.tools.questValue end, function(v) db.tools.questValue = v end)
     B.Note("Quest help note")
 end
 local function MoversOverlays()
@@ -1835,6 +1876,8 @@ PAGES.chat = function(B, db)
     local G, GS, S, SS = Getters(db)
     B.Section("Chat")
     B.Check("Restyle chat", S("chat"), SS("chat"))
+    B.Check("Hide the social button next to the chat", function() return db.show.hideSocial ~= false end,
+        function(v) db.show.hideSocial = v; if ns.SocialButton_Apply then ns.SocialButton_Apply() end end)
     B.Check("The chat fades with the HUD (shown while you type)", S("chatFade"), SS("chatFade"),
         function() return not db.global.alwaysVisible end)
     B.Section("Place")
@@ -1891,7 +1934,6 @@ PAGES.bags = function(B, db)
     local function Opt(key) return function() return D()[key] end end
     local function Set(key) return function(v) D()[key] = v; Re() end end
     B.Section("Layout")
-    -- the list view is gone: a bag set to it shows the categories
     B.Dropdown("Display", { { "category", "Categories" }, { "grid", "One grid" } },
         function() return (D().view == "grid") and "grid" or "category" end, Set("view"), On)
     B.Slider("Slots per row", Opt("columns"), Set("columns"), 4, 24, 1, "%d", On)
@@ -1899,6 +1941,9 @@ PAGES.bags = function(B, db)
     B.Slider("Slot size", Opt("size"), Set("size"), 24, 56, 1, "%d", On)
     B.Slider("Space between slots", Opt("gap"), Set("gap"), 0, 12, 1, "%d", On)
     B.Check("Reagent bag on its own rows (one grid)", Opt("reagents"), Set("reagents"), function() return On() and D().view == "grid" end)
+    B.Button("Put the sections back in their first order", function() if ns.Bags_ResetOrder then ns.Bags_ResetOrder() end end,
+        function() return On() and D().view ~= "grid" end)
+    B.Note("Sections order note")
     B.Section("Items")
     B.Check("Item level on equipment", Opt("itemLevel"), Set("itemLevel"), On)
     B.Check("Slot edge in the item's quality colour", Opt("quality"), Set("quality"), On)
@@ -1929,7 +1974,6 @@ PAGES.gear = function(B, db)
     B.Check("Green arrow on the upgrades in the bags", Get("arrows"), Set("arrows"), On)
     B.Check("A message when you loot an upgrade", Get("loot"), Set("loot"), On)
     local GJ = ns.Gear or {}
-    -- the page again (the editor of an own profile shows or goes), once the click is over
     local function Rebuild()
         if ns.Options_RebuildPage and C_Timer and C_Timer.After then
             C_Timer.After(0, function() ns.Options_RebuildPage("gear") end)
@@ -1946,7 +1990,6 @@ PAGES.gear = function(B, db)
     B.Dropdown("Leveling: solo or in a group", { { "solo", "Solo" }, { "dungeon", "Group (dungeons)" } },
         function() return g.context or "solo" end, Set("context"), On)
     B.Note("Gear judge credit")
-    -- the player's own profiles: made from the profile in use, then each weight typed in
     B.Section("Your own profiles")
     B.Note("Own profiles note")
     B.Button("New profile from the one in use", function() if GJ.NewCustom and GJ.NewCustom() then Rebuild() end end, On)
@@ -2008,6 +2051,8 @@ PAGES.camera = function(B, db)
     B.Slider("Quick zoom boost", C("reactiveAmount"), CS("reactiveAmount"), 0, 4, 0.25, "%.2f",
         function() return On() and c.reactive end)
     B.Dropdown("Shoulder side", SIDE_ITEMS, function() return (c.side == -1) and -1 or 1 end, CS("side"), On)
+    B.Slider("Shoulder offset", function() return tonumber(c.shoulder) or 0.6 end, CS("shoulder"), 0, 3, 0.1, "%.1f", On)
+    B.Slider("Shoulder offset on a mount (correction)", function() return tonumber(c.mountFactor) or 7 end, CS("mountFactor"), 1, 15, 0.5, "x%.1f", On)
     B.Check("Less shoulder offset in close-ups", C("shoulderByZoom"), CS("shoulderByZoom"), On)
     B.Slider("Letterbox size", C("barSize"), CS("barSize"), 0.04, 0.2, 0.01, "%.2f", On)
     B.Dropdown("Camera mode bands", ns.BrushChoices({ "flat", "None" }),
@@ -2032,7 +2077,6 @@ PAGES.camera = function(B, db)
         function() return SitOn() and (c.sit[K()].zoomMode or "none") ~= "none" end)
     B.Dropdown("Hide", Pairs(ns.CAMERA_HIDE_MODES, ns.CAMERA_HIDE_NAMES),
         function() return c.sit[K()].hide or "none" end, XS("hide"), SitOn)
-    B.Slider("Shoulder offset", X("shoulder"), XS("shoulder"), -3, 3, 0.1, "%.1f", SitOn)
     B.Slider("Transition time (s)", X("time"), XS("time"), 0, 4, 0.1, "%.1f", SitOn)
     B.Slider("Rotation (degrees per second)", X("rotate"), XS("rotate"), 0, 30, 1, "%d", SitOn)
     B.Check("Dynamic pitch", X("pitch"), XS("pitch"), SitOn)
@@ -2124,17 +2168,6 @@ PAGES.tools = function(B, db)
     local function G(k) return function() return db.tools[k] end end
     local function GT(k) return function() return db.tools[k] ~= false end end
     local function S(k) return function(v) db.tools[k] = v end end
-    B.Section("Fishing")
-    B.Note("Fishing note")
-    B.Check("Put a lure on the pole first", G("fishLure"), S("fishLure"))
-    B.Check("The same key reels the fish in", GT("fishReel"), S("fishReel"))
-    B.Check("Double right click casts Fishing (pole in hand)", G("fishDouble"), S("fishDouble"))
-    B.Check("Fishing sounds (effects louder, music off)", G("fishSounds"), S("fishSounds"))
-    B.Section("Tooltips")
-    B.Check("Skill needed by herbs and ore veins", G("gatherSkill"), S("gatherSkill"))
-    B.Check("Shorter stat lines on items", G("shortStats"), S("shortStats"))
-    B.Section("Quests")
-    B.Check("Mark the reward that sells for most", G("questValue"), S("questValue"))
     local function AG(k) return function() return db.auto[k] end end
     local function AGT(k) return function() return db.auto[k] ~= false end end
     local function AS(k) return function(v) db.auto[k] = v end end
@@ -2143,28 +2176,21 @@ PAGES.tools = function(B, db)
         ns.Unlock()
         if not ns.state.unlocked then ns.reopenOptions = nil end
     end
-    B.Section("Loot feed")
-    B.Check("Loot feed (element)", AG("lootFeed"), AS("lootFeed"))
-    B.Button("Move the loot feed", Move, AG("lootFeed"), false, false)
-    B.Check("Money in the feed", AGT("lootMoney"), AS("lootMoney"), AG("lootFeed"))
-    B.Check("Rows grow upward", AG("lootUp"), AS("lootUp"), AG("lootFeed"))
-    B.Dropdown("Lowest item quality shown", { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" } },
-        function() return db.auto.lootMinQuality or 0 end, AS("lootMinQuality"), AG("lootFeed"))
-    B.Slider("Time on screen (s)", AG("lootTime"), AS("lootTime"), 2, 20, 1, "%d", AG("lootFeed"))
-    B.Slider("Width", function() return db.blocks.lootFeed.width end, function(v) db.blocks.lootFeed.width = v end, 140, 400, 1, "%d", AG("lootFeed"))
-    B.Check("Gold per hour row (session loot)", AG("goldHour"), AS("goldHour"), AG("lootFeed"))
-    B.Button("Start the gold per hour again", function() if ns.Auto_ResetGoldHour then ns.Auto_ResetGoldHour() end end,
-        function() return db.auto.lootFeed and db.auto.goldHour end)
-    B.Section("Gold counter")
-    B.Note("Gold counter note")
-    local function GS(k) return function(v) db.auto[k] = v; if ns.Gold_Apply then ns.Gold_Apply() end end end
-    local function GOn() return db.auto.goldRate ~= false end
-    B.Check("Gold counter in the gold tooltip (bags, data bar)", GOn, GS("goldRate"))
-    B.Slider("Looted items shown", function() return db.auto.goldRows or 8 end, GS("goldRows"), 0, 20, 1, "%d", GOn)
-    B.Button("Reset the counter", function() if ns.Gold_Reset then ns.Gold_Reset() end end, GOn)
+    B.Section("Everyday automations")
+    B.Check("Repair at vendors", AG("repair"), AS("repair"))
+    B.Check("Sell junk at vendors", AG("sellJunk"), AS("sellJunk"))
+    B.Check("Fast looting (with auto loot)", AG("quickLoot"), AS("quickLoot"))
+    B.Check("Pick the only dialogue choice of an NPC (Shift: no)", AG("gossip"), AS("gossip"))
+    B.Check("Type DELETE for me when deleting an item", AG("deleteText"), AS("deleteText"))
+    B.Check("Skip cinematics (movies: after the first time)", AG("skipMovies"), AS("skipMovies"))
+    B.Check("\"Train all\" button at trainers", AG("trainAll"), AS("trainAll"))
+    B.Check("Open clams and boxes found in the bags", AG("openContainers"), AS("openContainers"))
+    B.Check("Summon a companion pet again after it disappears", AG("petSummon"), AS("petSummon"))
+    B.Section("Merchants")
+    B.Check("All the merchant's items on one page (the window grows)", function() return db.show.merchantOnePage ~= false end, function(v) db.show.merchantOnePage = v end)
+    B.Check("Quantity window without the one-stack limit (Shift + click on an item)", function() return db.show.merchantQty ~= false end, function(v) db.show.merchantQty = v end)
     B.Section("Junk: what is junk")
     B.Note("Junk rules note")
-    -- every rule change forgets the cached answers of the junk engine (poulpix_ui_junk.lua)
     local function JS(k) return function(v) db.auto[k] = v; if ns.Junk_Changed then ns.Junk_Changed() end end end
     local function JG(k) return function() return db.auto[k] ~= false end end
     B.Check("Grey items", JG("junkGrey"), JS("junkGrey"))
@@ -2182,20 +2208,52 @@ PAGES.tools = function(B, db)
     B.Check("Only when bag space is low", AG("junkLowSpace"), AS("junkLowSpace"), AG("junk"))
     B.Slider("Free slots that count as low", AG("junkFree"), AS("junkFree"), 0, 20, 1, "%d", function() return db.auto.junk and db.auto.junkLowSpace end)
     B.Slider("Items shown", AG("junkRows"), AS("junkRows"), 1, 10, 1, "%d", AG("junk"))
-    B.Section("Automations")
-    B.Check("Repair at vendors", AG("repair"), AS("repair"))
-    B.Check("Sell junk at vendors", AG("sellJunk"), AS("sellJunk"))
-    B.Check("Fast looting (with auto loot)", AG("quickLoot"), AS("quickLoot"))
-    B.Check("Pick the only dialogue choice of an NPC (Shift: no)", AG("gossip"), AS("gossip"))
-    B.Check("Type DELETE for me when deleting an item", AG("deleteText"), AS("deleteText"))
-    B.Check("Skip cinematics (movies: after the first time)", AG("skipMovies"), AS("skipMovies"))
-    B.Check("\"Train all\" button at trainers", AG("trainAll"), AS("trainAll"))
-    B.Check("Open clams and boxes found in the bags", AG("openContainers"), AS("openContainers"))
-    B.Check("Summon a companion pet again after it disappears", AG("petSummon"), AS("petSummon"))
+    B.Section("Loot feed")
+    B.Check("Loot feed (element)", AG("lootFeed"), AS("lootFeed"))
+    B.Button("Move the loot feed", Move, AG("lootFeed"), false, false)
+    B.Check("Money in the feed", AGT("lootMoney"), AS("lootMoney"), AG("lootFeed"))
+    B.Check("Rows grow upward", AG("lootUp"), AS("lootUp"), AG("lootFeed"))
+    B.Dropdown("Lowest item quality shown", { { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" } },
+        function() return db.auto.lootMinQuality or 0 end, AS("lootMinQuality"), AG("lootFeed"))
+    B.Slider("Time on screen (s)", AG("lootTime"), AS("lootTime"), 2, 20, 1, "%d", AG("lootFeed"))
+    B.Slider("Width", function() return db.blocks.lootFeed.width end, function(v) db.blocks.lootFeed.width = v end, 140, 400, 1, "%d", AG("lootFeed"))
+    B.Check("Gold per hour row (session loot)", AG("goldHour"), AS("goldHour"), AG("lootFeed"))
+    B.Button("Start the gold per hour again", function() if ns.Auto_ResetGoldHour then ns.Auto_ResetGoldHour() end end,
+        function() return db.auto.lootFeed and db.auto.goldHour end)
+    B.Section("Fishing")
+    B.Note("Fishing note")
+    B.Check("Put a lure on the pole first", G("fishLure"), S("fishLure"))
+    B.Check("The same key reels the fish in", GT("fishReel"), S("fishReel"))
+    B.Check("Double right click casts Fishing (pole in hand)", G("fishDouble"), S("fishDouble"))
+    B.Check("Fishing sounds (effects louder, music off)", G("fishSounds"), S("fishSounds"))
+    B.Section("Group finder")
+    B.Note("Group finder note")
+    local function LF() return db.lfg and db.lfg.on ~= false end
+    B.Check("Group finder of the addon's own", LF, function(v) db.lfg.on = v end)
+    B.Check("Your Group Finder key opens it (in place of the game's window)", function() return db.lfg and db.lfg.ownKey ~= false end,
+        function(v) db.lfg.ownKey = v end, LF)
+    B.Button("Open the group finder", function() if ns.LFG_Toggle then ns.LFG_Toggle() end end, LF)
+end
+PAGES.info = function(B, db)
+    local function AG(k) return function() return db.auto[k] end end
+    local function AGT(k) return function() return db.auto[k] ~= false end end
+    local function AS(k) return function(v) db.auto[k] = v end end
+    local function Move()
+        ns.reopenOptions = true
+        ns.Unlock()
+        if not ns.state.unlocked then ns.reopenOptions = nil end
+    end
     local function HP() return ns.db.hp end
     local function HG(k) return function() return HP()[k] end end
     local function HGT(k) return function() return HP()[k] ~= false end end
     local function HS(k) return function(v) HP()[k] = v end end
+    B.Section("Gold counter")
+    B.Note("Gold counter note")
+    local function GS(k) return function(v) db.auto[k] = v; if ns.Gold_Apply then ns.Gold_Apply() end end end
+    local function GOn() return db.auto.goldRate ~= false end
+    B.Check("Gold counter in the gold tooltip (bags, data bar)", GOn, GS("goldRate"))
+    B.Slider("Looted items shown", function() return db.auto.goldRows or 8 end, GS("goldRows"), 0, 20, 1, "%d", GOn)
+    B.Button("Reset the counter", function() if ns.Gold_Reset then ns.Gold_Reset() end end, GOn)
     B.Section("Data bar")
     B.Check("Data bar (element)", HG("dataBar"), HS("dataBar"))
     B.Button("Move the data bar", Move, HG("dataBar"), false, false)
@@ -2206,7 +2264,6 @@ PAGES.tools = function(B, db)
     B.Check("Zone", HGT("dbZone"), HS("dbZone"), HG("dataBar"))
     B.Check("Coordinates after the zone", HG("dbCoords"), HS("dbCoords"), HG("dataBar"))
     B.Check("Watched reputation", HGT("dbRep"), HS("dbRep"), HG("dataBar"))
-    B.Check("Professions", HG("dbProf"), HS("dbProf"), HG("dataBar"))
     B.Check("Free bag slots", HGT("dbBags"), HS("dbBags"), HG("dataBar"))
     B.Check("Experience", HG("dbXP"), HS("dbXP"), HG("dataBar"))
     B.Check("Time", HG("dbTime"), HS("dbTime"), HG("dataBar"))
@@ -2218,16 +2275,7 @@ PAGES.tools = function(B, db)
     B.Check("Level up window in the addon's style (in place of the game's)", LU, function(v) db.show.levelUp = v end)
     B.Slider("Shown for", function() return db.show.levelUpTime or 10 end, function(v) db.show.levelUpTime = v end, 4, 30, 1, "%d s", LU)
     B.Button("Show it (test)", function() if ns.LevelUp_Test then ns.LevelUp_Test() end end, LU)
-    B.Section("Group finder")
-    B.Note("Group finder note")
-    local function LF() return db.lfg and db.lfg.on ~= false end
-    B.Check("Group finder of the addon's own", LF, function(v) db.lfg.on = v end)
-    B.Check("Your Group Finder key opens it (in place of the game's window)", function() return db.lfg and db.lfg.ownKey ~= false end,
-        function(v) db.lfg.ownKey = v end, LF)
-    B.Button("Open the group finder", function() if ns.LFG_Toggle then ns.LFG_Toggle() end end, LF)
-    B.Section("Merchants")
-    B.Check("All the merchant's items on one page (the window grows)", function() return db.show.merchantOnePage ~= false end, function(v) db.show.merchantOnePage = v end)
-    B.Check("Quantity window without the one-stack limit (Shift + click on an item)", function() return db.show.merchantQty ~= false end, function(v) db.show.merchantQty = v end)
+    B.Check('Hide the "unspent talent points" reminder', function() return db.show.hideTalentTip ~= false end, function(v) db.show.hideTalentTip = v end)
     B.Section("Interface")
     B.Check("Hide the red error messages (not ready yet, out of range...)", AGT("hideErrors"), AS("hideErrors"))
     B.Check("Frame rate and latency (element)", AG("fps"), AS("fps"))
@@ -2574,7 +2622,7 @@ PAGES.look = function(B, db)
     B.Row()
     B.Color("vignette", "Vignette")
 end
-PAGES.positions = function(B, db)
+local function PositionsPage(B, db)
     B.Section("Fine positioning (or drag with Unlock)")
     local st = { key = "player" }
     local function D() return db.blocks[st.key] end
@@ -2606,7 +2654,7 @@ PAGES.positions = function(B, db)
 end
 local ORDINAL = { "1st layer (front)", "2nd layer", "3rd layer", "4th layer", "5th layer", "6th layer", "7th layer",
     "8th layer (back)" }
-PAGES.layers = function(B, db)
+local function LayersPage(B, db)
     local function Items()
         local out = {}
         for i = 1, ns.LAYER_COUNT do out[i] = { i, ORDINAL[i] } end
@@ -2645,7 +2693,7 @@ PAGES.layers = function(B, db)
             if math.abs(h - reserved) > 3 and ns.layersOverH ~= h then
                 ns.layersOverH = h
                 if ns.Options_RebuildPage and C_Timer and C_Timer.After then
-                    C_Timer.After(0, function() ns.Options_RebuildPage("layers") end)
+                    C_Timer.After(0, function() ns.Options_RebuildPage("placement") end)
                 end
             end
         end
@@ -2660,6 +2708,10 @@ PAGES.layers = function(B, db)
         db.layers = ns.DeepCopy(ns.defaults.layers)
         ns.ApplyAll()
     end)
+end
+PAGES.placement = function(B, db)
+    PositionsPage(B, db)
+    LayersPage(B, db)
 end
 local win, scroll, scrollBar, pageTitle
 local pages, navButtons = {}, {}
@@ -2772,7 +2824,7 @@ local BLOCK_PAGE = {
     focus = { "focus", "Focus frame" }, fcast = { "focus", "Focus cast bar" },
     fbuffs = { "focus", "Focus buffs" }, fdebuffs = { "focus", "Focus debuffs" },
     minimap = { "minimap", "Minimap" }, clock = { "minimap", "Minimap" },
-    quest = { "minimap", "Quests and prompts" }, prompts = { "minimap", "Quests and prompts" },
+    quest = { "quests", "Quest tracker" }, prompts = { "hud", "Prompts and reminders" },
     micro = { "minimap", "Menu and bags" }, bags = { "minimap", "Menu and bags" },
     bar1 = { "bars", "Bar layout", true }, bar2 = { "bars", "Bar layout", true }, bar3 = { "bars", "Bar layout", true },
     bar4 = { "bars", "Bar layout", true }, bar5 = { "bars", "Bar layout", true }, bar6 = { "bars", "Bar layout", true }, bar7 = { "bars", "Bar layout", true },
@@ -2787,10 +2839,10 @@ local BLOCK_PAGE = {
     chatFrame = { "chat", "Chat" }, damageMeter = { "meter", "Damage meter" }, lootRoll = { "windows", "Loot rolls" }, combo = { "player", "Combo points" },
     threat = { "combat", "Threat" }, swing = { "combat", "Swing timer" },
     callTotems = { "combat", "Shaman call totem bar" }, flight = { "world", "Flight timer" }, mirror = { "world", "Breath bar" },
-    lootFeed = { "tools", "Loot feed" }, junk = { "tools", "Junk items" }, fps = { "tools", "Interface" },
+    lootFeed = { "tools", "Loot feed" }, junk = { "tools", "Junk items" }, fps = { "info", "Interface" },
     kick = { "combat", "Interrupt" },
-    dataBar = { "tools", "Data bar" }, selfText = { "combat", "Combat text" }, alerts = { "combat", "Alerts" },
-    mobility = { "combat", "Movement spells" }, crosshair = { "combat", "Crosshair" },
+    dataBar = { "info", "Data bar" }, selfText = { "hud", "Combat text" }, alerts = { "hud", "Alerts" },
+    mobility = { "hud", "Movement spells" }, crosshair = { "hud", "Crosshair" },
 }
 function ns.Options_RegisterBlock(key, cat, section) BLOCK_PAGE[key] = { cat, section } end
 function ns.Options_OpenForBlock(key)
@@ -3070,7 +3122,6 @@ local function BuildWindow()
         b.bar:SetWidth(3)
         local hl = Tex(b, "HIGHLIGHT", 1, 1, 1, 0.05)
         hl:SetAllPoints(b)
-        -- a small round bullet before each category name (gold on the open page)
         b.dot = b:CreateTexture(nil, "OVERLAY")
         b.dot:SetTexture("Interface\\AddOns\\Poulpix_UI_Immersive\\Poulpix_UI_Immersive_Media\\Markers\\circle.tga")
         b.dot:SetSize(5, 5)

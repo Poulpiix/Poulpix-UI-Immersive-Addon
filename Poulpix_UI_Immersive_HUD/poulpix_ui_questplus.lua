@@ -67,6 +67,10 @@ local function Meta()
     end
     return meta
 end
+function ns.QuestPlus_ZoneOf(key)
+    local e = key and Meta()[key]
+    return e and e.zone or nil
+end
 local function Zone()
     local z = P(GetRealZoneText)
     if Str(z) and z ~= "" then return z end
@@ -284,17 +288,62 @@ local function OnEvent(event)
         end
     end
 end
+local SPARKLE = "outlineModeShowLootEffectWhenDisabled"
+local SPARKLE_WATCH = { graphicsquality = true, raidgraphicsquality = true, outlinemodeshowlooteffectwhendisabled = true }
+local sparkle = { last = nil, writing = false, waitCombat = false, token = 0 }
+local function CVar(k)
+    local get = (C_CVar and C_CVar.GetCVar) or rawget(_G, "GetCVar")
+    local v = P(get, k)
+    return Str(v) and v or nil
+end
+local function SparkleWrite(v)
+    local cur = CVar(SPARKLE)
+    if cur == nil or cur == v then return end
+    sparkle.writing = true
+    P((C_CVar and C_CVar.SetCVar) or rawget(_G, "SetCVar"), SPARKLE, v)
+    sparkle.writing = false
+end
+function ns.QuestPlus_Sparkle()
+    if not ns.db then return end
+    local on = C().lootSparkle ~= false
+    if on then
+        if InCombatLockdown() then
+            sparkle.waitCombat = true
+        else
+            sparkle.waitCombat = false
+            SparkleWrite("1")
+        end
+    elseif sparkle.last == true then
+        sparkle.waitCombat = false
+        SparkleWrite("0")
+        if ns.Print then ns.Print(T("Quest item sparkle switched off: restart the game to make it go away (/reload is not enough).")) end
+    end
+    sparkle.last = on
+end
+local function SparkleLater(delay)
+    sparkle.token = sparkle.token + 1
+    local token = sparkle.token
+    C_Timer.After(delay, function()
+        if token == sparkle.token then pcall(ns.QuestPlus_Sparkle) end
+    end)
+end
 function ns.QuestPlus_Apply()
     if not ns.db then return end
     if not ns.db.qp then ns.db.qp = {} end
     metaAt = -1
     pcall(ns.QuestPlus_ZoneTrack)
+    pcall(ns.QuestPlus_Sparkle)
 end
 local inited = false
 function ns.QuestPlus_Init()
     if inited then return end
     inited = true
     if not ns.db.qp then ns.db.qp = {} end
+    local qp = ns.db.qp
+    if not qp.autoFix1 then
+        qp.autoFix1 = true
+        qp.autoAccept, qp.autoTurnIn = true, true
+    end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "QUEST_LOG_UPDATE", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "GOSSIP_SHOW",
         "QUEST_GREETING", "QUEST_DETAIL", "QUEST_ACCEPT_CONFIRM", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
@@ -307,8 +356,18 @@ function ns.QuestPlus_Init()
             pendingZone = true; metaAt = -1
         else pcall(OnEvent, event) end
     end)
-    local acc = 0
-    ns.Tick.Every("questplus:ev", 0.5, function(_, dt)
+    local sp = CreateFrame("Frame")
+    for _, e in ipairs({ "CVAR_UPDATE", "PLAYER_REGEN_ENABLED" }) do pcall(sp.RegisterEvent, sp, e) end
+    sp:SetScript("OnEvent", function(_, event, name)
+        if event == "PLAYER_REGEN_ENABLED" then
+            if sparkle.waitCombat then pcall(ns.QuestPlus_Sparkle) end
+        elseif not sparkle.writing and Str(name) and SPARKLE_WATCH[name:lower()] and C().lootSparkle ~= false then
+            SparkleLater(1)
+        end
+    end)
+    pcall(ns.QuestPlus_Sparkle)
+    SparkleLater(5)
+    ns.Tick.Every("questplus:ev", 0.5, function()
         if pendingLog then pendingLog = false; pcall(ns.QuestPlus_Progress) end
         if pendingZone then pendingZone = false; pcall(ns.QuestPlus_ZoneTrack) end
     end)

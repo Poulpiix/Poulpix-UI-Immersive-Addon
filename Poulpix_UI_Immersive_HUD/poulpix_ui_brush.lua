@@ -49,10 +49,12 @@ ns.WINDOW_GROUPS = {
         "LootHistoryFrame", "GroupLootHistoryFrame", "ItemSocketingFrame", "ItemUpgradeFrame", "StackSplitFrame" } },
     { "journals", "Journals and calendar", false, { "AchievementFrame", "CollectionsJournal", "EncounterJournal", "CalendarFrame" } },
     { "inspect", "Inspect and dressing room", false, { "InspectFrame", "DressUpFrame" } },
-    { "popups", "Popups", false, { "ReadyCheckFrame", "ColorPickerFrame" } },
+    { "popups", "Popups", false, { "ReadyCheckListenerFrame", "RolePollPopup", "LFDRoleCheckPopup", "ColorPickerFrame" } },
     { "lootroll", "Loot rolls", false, { "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3", "GroupLootFrame4" } },
     { "damagemeter", "Damage meter", false, { "DamageMeterSessionWindow1", "DamageMeterSessionWindow2", "DamageMeterSessionWindow3" } },
     { "addon", "Poulpix UI Immersive options", false, { "PoulpixUIConfig" } },
+    { "djournal", "DungeonJournal (addon)", false, { "ForeverDungeonJournalFrame" } },
+    { "cjournal", "Crafter's Journal (addon)", false, { "CraftersJournalMainFrame" } },
     { "other", "Other windows", false, { "MacroFrame", "HelpFrame", "TimeManagerFrame" } },
 }
 local WIN_OF = {}
@@ -63,7 +65,9 @@ function ns.WindowGroup(name)
     if type(name) ~= "string" then return "other" end
     if WIN_OF[name] then return WIN_OF[name] end
     if name:find("^ContainerFrame") or name:find("^PoulpixUIBags") then return "bags" end
-    if name:find("^StaticPopup") then return "popups" end
+    if name:find("^StaticPopup") or name:find("^AuctionatorDialog") then return "popups" end
+    if name:find("^ForeverDungeonJournal") or name:find("^FDJ") then return "djournal" end
+    if name:find("^CraftersJournal") then return "cjournal" end
     return "other"
 end
 function ns.WindowGroupLabel(g)

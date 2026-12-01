@@ -181,9 +181,6 @@ local function BlizzMoveHas(name)
     local ok, on = pcall(api.IsEnabled)
     return ok and on and BMF_FRAMES[name] or false
 end
--- Windows another addon already moves itself. OpenMap moves the world map by its own title bar and puts
--- its saved place back each time the map is placed (it hooks SetPoint): with our mover on top, every
--- step of our drag was undone, so the map only moved when the grab landed on OpenMap's strip.
 local OWN_MOVER = { WorldMapFrame = { "OpenMap" } }
 local function AddonLoaded(addon)
     local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
@@ -201,6 +198,7 @@ end
 local function MakeMovable(f)
     local name = Call(f, "GetName")
     if type(name) ~= "string" or NO_MOVE[name] or moveHooked[f] then return end
+    if name:find("^ForeverDungeonJournal") or name:find("^FDJ") or name:find("^CraftersJournal") or name:find("^AuctionatorDialog") then return end
     if OtherMover(name) then return end
     moveHooked[f] = true
     if not InCombatLockdown() then
@@ -246,7 +244,6 @@ local TIP_NAMES = {}
 for _, n in ipairs(TOOLTIPS or {}) do TIP_NAMES[n] = true end
 local function Window(f, opts)
     if not Usable(f) then return end
-    -- tooltips have their own theme (a quest or item link opens ItemRefTooltip, which has a close button)
     if TypeOf(f) == "GameTooltip" or TIP_NAMES[Call(f, "GetName") or ""] then return end
     if dressed[f] then return end
     if InCombatLockdown() and Call(f, "IsProtected") then SK.pending = true return end
@@ -304,7 +301,7 @@ local function SkinSignature()
     local parts = { tostring(s.skinTooltips), tostring(s.skinWindows), tostring(s.windowFonts), tostring(s.charStats),
         tostring(s.moveWindows), tostring(db.menu and db.menu.accent), ns.BrushWindowSig and ns.BrushWindowSig() or "",
         tostring(s.lootTimer), tostring(db.global and db.global.lootBar), tostring(db.global and db.global.tipBar),
-        tostring(db.global and db.global.meterBar) }
+        tostring(db.global and db.global.meterBar), tostring(s.skinDJournal), tostring(s.skinCJournal) }
     for _, k in ipairs({ "menuBg", "menuInset", "menuBorder", "menuTitle", "menuText" }) do
         local c = db.colors and db.colors[k]
         if type(c) == "table" then parts[#parts + 1] = table.concat({ tostring(c[1]), tostring(c[2]), tostring(c[3]), tostring(c[4]) }, ",") end
@@ -337,6 +334,8 @@ function ns.Skin_Apply(force)
     end
     if H.HookDamageMeter then pcall(H.HookDamageMeter) end
     if H.ApplyGroupFrames then pcall(H.ApplyGroupFrames) end
+    if changed and ns.DJournal_Apply then pcall(ns.DJournal_Apply) end
+    if changed and ns.CJournal_Apply then pcall(ns.CJournal_Apply) end
     pcall(HookDumps)
     if InCombatLockdown() then
         SK.pending = true
@@ -368,3 +367,33 @@ SK.PutBack = PutBack
 SK.MakeMovable = MakeMovable
 SK.QueueRecolor = QueueRecolor
 SK.Window = Window
+do
+    local function DressDialogs()
+        for i = 1, 40 do
+            local f = rawget(_G, "AuctionatorDialog" .. i)
+            if type(f) ~= "table" then break end
+            if not dressed[f] then pcall(Window, f) end
+        end
+    end
+    local hooked = false
+    local function Hook()
+        if hooked then return end
+        local a = rawget(_G, "Auctionator")
+        local dl = type(a) == "table" and rawget(a, "Dialogs")
+        if type(dl) ~= "table" then return end
+        hooked = true
+        for _, fn in ipairs({ "ShowEditBox", "ShowConfirm", "ShowConfirmAlt", "ShowMoney" }) do
+            if type(dl[fn]) == "function" then pcall(hooksecurefunc, dl, fn, DressDialogs) end
+        end
+    end
+    Hook()
+    if not hooked then
+        local ev = CreateFrame("Frame")
+        ev:RegisterEvent("ADDON_LOADED")
+        ev:SetScript("OnEvent", function(self, _, name)
+            if name ~= "Auctionator" then return end
+            Hook()
+            self:UnregisterEvent("ADDON_LOADED")
+        end)
+    end
+end

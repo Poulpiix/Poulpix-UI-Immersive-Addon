@@ -112,8 +112,6 @@ local STAT_CATS = {
         { function() return L("SPELL_SCHOOL5_CAP", "Shadow") end, function() local _, v = Call0(UnitResistance, "player", 5); return F("%.0f", v) end, { "RESISTANCE5_NAME" } },
     } },
 }
--- The game's own key of each stat (PAPERDOLL_STATINFO, the table its stats pane is built from), row by
--- row in the order of STAT_CATS: the first key the game has wins. The tooltips come from it.
 local STAT_KEYS = {
     { { "HEALTH" }, { "POWER" }, { "MOVESPEED", "MOVEMENT_SPEED" } },
     { { "STRENGTH" }, { "AGILITY" }, { "STAMINA" }, { "INTELLECT" }, { "SPIRIT" } },
@@ -294,10 +292,6 @@ end
 local function StatsOn()
     return ThemeOn("win") and ns.db.show.charStats ~= false
 end
--- Tooltips of the stats: the game's own stats pane stays shown under the sheet (faded, mouse off) and
--- keeps its rows up to date, so hovering one of our rows runs the matching game row's OnEnter (its
--- tooltip, with the game's details) and moves the tooltip next to our row. A row the game's pane does
--- not have gets a plain tooltip with its name and value.
 local function StatKey(s3)
     if type(s3) ~= "string" then return nil end
     s3 = s3:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower():gsub("[:：]", "")
@@ -342,8 +336,6 @@ local function RowKeys(row)
     end
     return keys
 end
--- the game row for our row (ci, ri): two of our rows with the same name (attack power in melee and
--- ranged) take the game's rows of that name in order, top to bottom
 local function GameStatRow(ci, ri)
     local index = GameStatRows()
     local used = {}
@@ -364,8 +356,6 @@ local function GameStatRow(ci, ri)
     end
     return nil
 end
--- A hidden stat frame of our own, fed by the game's update function of a stat (PAPERDOLL_STATINFO):
--- the game writes its label, value and tooltip (or tooltip function) on it as on its own rows.
 local probe
 local function Probe()
     if probe then return probe end
@@ -387,7 +377,6 @@ local function StatInfo()
     local t = rawget(_G, "PAPERDOLL_STATINFO")
     return type(t) == "table" and t or nil
 end
--- runs the game's update function of a stat on the probe; true when it gave something to show
 local function Feed(key)
     local info = StatInfo()
     local e = info and info[key]
@@ -402,7 +391,6 @@ local function Feed(key)
     return (f.tooltip or f.onEnterFunc or Call(f, "GetScript", "OnEnter")) and true or false
 end
 local labelKeys
--- the game's stat keys by their label, for rows whose key names differ in this client
 local function LabelKeys()
     if labelKeys then return labelKeys end
     labelKeys = {}
@@ -427,7 +415,6 @@ local function KeyFor(ci, ri)
     for _, k in ipairs(keys or {}) do
         if type(info[k]) == "table" then return k end
     end
-    -- by label: among the game's keys of that label, the one that fits the category
     local row = STAT_CATS[ci] and STAT_CATS[ci][2][ri]
     if not row then return nil end
     local byLabel = LabelKeys()
@@ -445,7 +432,6 @@ local function KeyFor(ci, ri)
     end
     return nil
 end
--- shows the game's tooltip of the stat, owned by the probe placed over our row
 local function GameTip(hit)
     local tip = _G.GameTooltip
     local key = KeyFor(hit.ci, hit.ri)
@@ -472,7 +458,6 @@ local function GameTip(hit)
     f:Hide()
     return false
 end
--- /ih stats: where each row of our stats panel takes its tooltip from (to check a client's stats)
 function ns.Skin_StatsDiag()
     local out = {}
     local function Put(line) out[#out + 1] = line end
@@ -524,7 +509,6 @@ end
 local function StatEnter(hit)
     local tip = _G.GameTooltip
     if not tip then return end
-    -- the game's tooltip from its stat table; else the game's own row in its pane; else name and value
     if GameTip(hit) then
         hit.probed = true
         return
@@ -536,8 +520,6 @@ local function StatEnter(hit)
         if fn and pcall(fn, game, false) and Call(tip, "IsShown") and Call(tip, "GetOwner") == game then
             hit.gameRow = game
             TipBeside(hit)
-            -- the game may refresh its tooltip on its own row (movement speed): keep it beside ours,
-            -- only while the mouse is on the row
             hit:SetScript("OnUpdate", StatFollow)
             return
         end
@@ -679,9 +661,6 @@ local function BuildSheet()
     s2.statsLine = Tex(d, s2, "BORDER", 6)
     s2.sep = Tex(d, s2, "BORDER", 6)
     s2.colLine = Tex(d, s2, "BORDER", 6)
-    -- the gear judge's button, in the row of the sheet's tabs: swaps the stats for the gear view
-    -- (poulpix_ui_gear.lua)
-    -- same look as the sheet's tabs: dark square, accent edges, a white glyph (Media\Icons\judge)
     local gb = CreateFrame("Button", "PoulpixUICharGearButton", s2)
     gb:SetSize(26, 26)
     gb.bg = gb:CreateTexture(nil, "BACKGROUND")
@@ -785,8 +764,6 @@ local function HookSize(cf)
     pcall(ns.HSF, cf, "SetHeight", function(self, h) if sizing then return end; bliz.h = h; After(self) end)
     pcall(ns.HSF, cf, "SetSize", function(self, w, h) if sizing then return end; bliz.w, bliz.h = w, h or w; After(self) end)
 end
--- The character's name (window title) over the model column while the sheet is laid out (x from the
--- window's left edge), back across the whole title bar otherwise (nil), as DressWindow places it.
 local function TitleOver(cf, x)
     local d = decor[cf]
     if not (d and d.titleBg) then return end
@@ -803,7 +780,6 @@ local function TitleOver(cf, x)
             title:SetJustifyH("CENTER")
         end)
     end
-    -- the addon's own title text, when the window has a header instead of a title
     for _, own in ipairs({ d.title, d.ownTitle }) do
         if type(own) == "table" then
             pcall(function()
@@ -891,7 +867,6 @@ local function SheetLayout()
         if type(fs) == "table" and fs.SetAlpha then Fade(fs); headerFaded[fs] = true end
     end
     local l0, _, t0 = Visible(cf)
-    -- name, level line and guild centred over the character (the model column), not the whole window
     local midX = G.pad + gearW + G.pad + G.modelW / 2
     TitleOver(cf, midX)
     s2.header:SetText(LevelLine())

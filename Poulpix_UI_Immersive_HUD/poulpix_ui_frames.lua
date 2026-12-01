@@ -329,7 +329,6 @@ local function MakeBar(parent, smooth)
     b.sb:SetValue(1)
     if smooth then
         b.sb:SetFrameLevel(b.trail:GetFrameLevel() + 1)
-        -- the tick only runs while something moves (Bar:Arm), not every frame for every bar
         b.tickFn = function(_, dt) b:Tick(dt) end
     end
     return b
@@ -516,7 +515,6 @@ local function SameValue(a, b, c, d) return a == b and c == d end
 function Bar:Arm()
     if self.armed or not self.tickFn then return end
     self.armed = true
-    -- idle for a while: the first change reaches the trail at once, as it did with an always-on tick
     self.trailT = TRAIL_DELAY
     self.frame:SetScript("OnUpdate", self.tickFn)
 end
@@ -557,7 +555,6 @@ function Bar:Set(cur, max, fr, fg, fb, fa, br, bgc, bb, ba)
     if smooth then
         SetSmooth(self.sb, self.mainState, cur)
         self.trail:SetMinMaxValues(0, max)
-        -- the same value again (most updates) arms nothing; a secret value counts as a change
         local okSame, same = pcall(SameValue, cur, self.lastCur, max, self.lastMax)
         if not (okSame and same and self.trailPending == nil) then
             self.trailPending = cur
@@ -744,9 +741,6 @@ local function CreateBlock(key, label, round, parent, maskHost)
     blocks[key] = f
     return f
 end
--- Every element calls this on each refresh (some 20 times a second), and redrawing the masks walks
--- every element and lays out its brush plate: only a change of content or visibility asks for it,
--- and all the changes of one frame share one redraw on the next frame.
 local maskFlush = CreateFrame("Frame")
 maskFlush:Hide()
 maskFlush:SetScript("OnUpdate", function(self)
@@ -902,7 +896,6 @@ function ns.Frames_UpdateMasks()
 end
 function ns.Frames_SetFit(f, at, box)
     if not box then
-        -- the brush plate goes back from the fitted box to the element: redraw on the next frame
         if rawget(f, "fitOn") then maskFlush:Show() end
         f.fitOn = false
         return
@@ -1252,10 +1245,6 @@ function ns.GetCastProgress(unit)
     end
     return name, frac, locked, channel, left, total
 end
--- When this client hides the times of a cast (secret values: other units' casts, above all in combat),
--- the game itself times the bar: UnitCastingDuration / UnitChannelDuration give a duration object and
--- StatusBar:SetTimerDuration fills the bar from it, with no number read in Lua. Returns the spell name
--- (maybe secret: only for SetText), the duration and whether it is a channel; nil when no cast.
 function ns.GetCastTimer(unit)
     local dur, channel
     local cd, chd = rawget(_G, "UnitCastingDuration"), rawget(_G, "UnitChannelDuration")
@@ -1268,7 +1257,6 @@ function ns.GetCastTimer(unit)
         if ok and type(d) ~= "nil" then dur, channel = d, true end
     end
     if not dur then return nil end
-    -- a duration known to be over (or empty) is no cast; a secret answer counts as a cast
     local okZ, zero = pcall(function() return dur:IsZero() == true end)
     if okZ and zero then return nil end
     local name
@@ -1277,7 +1265,6 @@ function ns.GetCastTimer(unit)
     end)
     return name, dur, channel
 end
--- the bar filled by the game from a duration object (a cast fills, a channel empties)
 function Bar:Timer(dur, channel, fr, fg, fb, fa, br, bgc, bb, ba)
     local sb = self.sb
     if not (dur and sb.SetTimerDuration) then return false end
@@ -1529,8 +1516,6 @@ local CORNER = {
 local QUEUE = { "QueueStatusButton", "QueueStatusMinimapButton", "MiniMapLFGFrame" }
 local queueOrig, queueHooked = {}, {}
 local queueBusy = false
--- the eye sits on a block of its own: on the minimap at its corner by default, and it can be dragged
--- anywhere in unlock mode like the mail icon (made once MinimapPiece exists, further down)
 local queuePiece
 local PlaceQueueIcon
 local function QueueCfg()
@@ -1571,7 +1556,6 @@ PlaceQueueIcon = function(obj)
                 queuePiece.Place()
                 block:Show()
                 obj:SetPoint("CENTER", block, "CENTER", 0, 0)
-                -- above its block, so the eye stays clickable
                 obj:SetFrameLevel(block:GetFrameLevel() + 1)
             else
                 local corner = q.corner or "BOTTOMRIGHT"
@@ -1666,8 +1650,6 @@ local function CreateMinimapBlock()
     return f
 end
 local minimapOrig = {}
--- the minimap starts fully zoomed out at every login and /reload (show.minimapZoomOut, on by default): the game
--- keeps the last zoom, indoors and outdoors apart
 local function SetCV(name, value)
     local set = (C_CVar and C_CVar.SetCVar) or rawget(_G, "SetCVar")
     if set then pcall(set, name, value) end
@@ -1706,7 +1688,6 @@ function ns.Frames_ApplyMinimap()
                 end
             end
             f.cornerCaptured = true
-            -- its zoom buttons are hidden: the mouse wheel zooms in and out (unless the game already does it)
             if Minimap.GetScript and not Minimap:GetScript("OnMouseWheel") then
                 Minimap:EnableMouseWheel(true)
                 Minimap:SetScript("OnMouseWheel", function(self, delta)
@@ -1757,6 +1738,7 @@ function ns.Frames_ApplyMinimap()
         pcall(ApplyQueueIcons)
         if ns.Frames_MinimapBag then ns.Frames_MinimapBag() end
         if ns.Frames_MinimapMail then ns.Frames_MinimapMail() end
+        if ns.Music_Place then pcall(ns.Music_Place) end
     elseif f.captured then
         f.captured = false
         for obj, o in pairs(minimapOrig) do
@@ -1784,6 +1766,7 @@ function ns.Frames_ApplyMinimap()
         f.border:Hide()
         if ns.Frames_MinimapBag then ns.Frames_MinimapBag() end
         if ns.Frames_MinimapMail then ns.Frames_MinimapMail() end
+        if ns.Music_Place then pcall(ns.Music_Place) end
         pcall(ApplyQueueIcons)
     else
         pcall(ApplyQueueIcons)
@@ -1796,8 +1779,6 @@ local function IsBlizzardMinimapName(n)
         or n:find("^Queue") or n:find("^GuildInstance") or n:find("^PoulpixUI") or n:find("^GarrisonLandingPage")
         or n:find("^ExpansionLandingPage") or n:find("^AddonCompartment")
 end
--- Map pins of other addons (quest givers, herbs, notes) are children of the minimap too: they are
--- never taken for addon buttons, so they stay on the map, visible.
 local PIN_WORDS = { "pin", "node", "note", "questie", "gathermate", "handynotes", "tomtom", "hbd", "routes",
     "waypoint", "arrow", "blip", "poi" }
 local function DBIconButtons()
@@ -1867,8 +1848,6 @@ UpdateMinimapButtonsAlpha = function(f)
     end
     local a = show and 1 or 0
     if bagged then
-        -- in the bag the buttons are always opaque (the bag itself opens and closes); the bag's
-        -- button on the minimap follows the "always visible / on mouse over" setting
         MinimapBag.SetToggleAlpha(MinimapBag.Free() and 1 or a)
         a = 1
     end
@@ -1880,11 +1859,6 @@ UpdateMinimapButtonsAlpha = function(f)
         if c:GetAlpha() ~= a then c:SetAlpha(a) end
     end
 end
--- Pieces of the minimap (the bag's button, the mail icon): each is a HUD element of the unlock mode,
--- on the minimap at its own corner offset until the player drags it (or moves it with the arrow keys)
--- while the HUD is unlocked; then at that place of the screen. Saved in ns.db.blocks[key]: onMap, and
--- point (a corner of the screen) and x / y in UIParent units (so a new minimap scale does not move it). The block is a
--- child of the minimap block: it fades and scales with the minimap.
 local CORNER_POINTS = { TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true }
 local function MinimapPiece(o)
     local P = { key = o.key }
@@ -1902,8 +1876,6 @@ local function MinimapPiece(o)
         local d = ns.db and ns.db.blocks and ns.db.blocks[o.key]
         return type(d) == "table" and d.onMap == false and type(d.x) == "number" and type(d.y) == "number" or false
     end
-    -- kept from the nearest corner of the screen, so it stays at the same place by the minimap (and on
-    -- the screen) whatever the screen size
     local function SaveHere()
         local l, b, r, t = block:GetLeft(), block:GetBottom(), block:GetRight(), block:GetTop()
         if not (l and b and r and t) then return end
@@ -1936,7 +1908,6 @@ local function MinimapPiece(o)
             if o.offset then dx, dy = o.offset() end
             block:SetPoint(pt, f.area or f, pt, dx, dy)
         end
-        -- above the minimap's own frame of the unlock mode, which covers this corner
         local mo = rawget(f, "overlay")
         if mo and block.overlay then block.overlay:SetFrameLevel(mo:GetFrameLevel() + 10) end
     end
@@ -1979,14 +1950,13 @@ local function MinimapPiece(o)
     end
     return P
 end
+ns.Frames_MinimapPiece = MinimapPiece
 queuePiece = MinimapPiece({ key = "minimapQueue", label = "Group finder eye", point = "BOTTOMRIGHT",
     anchor = function() return QueueCfg().corner or "BOTTOMRIGHT" end,
     offset = function() local q = QueueCfg() return q.x or -2, q.y or 24 end,
     size = function() local n = math.max(12, math.min(64, QueueCfg().size or 24)) return n, n end,
     moved = function() pcall(ApplyQueueIcons) end })
 ns.Frames_MinimapQueueBack = function() pcall(queuePiece.Back); pcall(ApplyQueueIcons) end
--- Addon buttons bag: every addon button of the minimap goes into one panel, opened by a small button
--- on the minimap's left edge (on by default). The panel wears the window theme (brush plate, accent).
 do
     local B = { orig = {}, hooked = {}, busy = false, sig = nil }
     local panel, toggle
@@ -2047,8 +2017,6 @@ do
         for _, t in ipairs(toggle.edges) do t:SetVertexColor(r, g, b, a) end
         for _, t in ipairs(toggle.dots) do t:SetVertexColor(r, g, b, 1) end
     end
-    -- the bag's button: a minimap piece, top left corner by default (right of the game's tracking
-    -- button when that one is there, it sits in the same corner)
     local function TrackingWidth()
         local tr = rawget(_G, "MiniMapTracking")
         if type(tr) ~= "table" or not tr.IsShown or not tr:IsShown() then return 0 end
@@ -2089,8 +2057,6 @@ do
         panel.empty:SetPoint("CENTER")
         panel.empty:SetTextColor(0.8, 0.78, 0.72)
         if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "PoulpixUIMinimapBag") end
-        -- closes by itself on a click anywhere else on the screen (GLOBAL_MOUSE_DOWN; without that event,
-        -- a mouse button watch that runs only while the bag is open)
         local watch = CreateFrame("Frame")
         local function ClickedAway()
             if not panel:IsShown() then return end
@@ -2141,13 +2107,10 @@ do
         toggle:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         Paint()
     end
-    -- one button into the bag: its place on the minimap is kept to give it back when the bag is off
     local function Take(c)
         if B.orig[c] then return end
         local pts = {}
         for i = 1, (c.GetNumPoints and c:GetNumPoints() or 0) do pts[i] = { c:GetPoint(i) } end
-        -- the game reads the lock with HasFixedFrameStrata / HasFixedFrameLevel; without a reader the
-        -- lock is assumed for LibDBIcon buttons (they always set it)
         local function Locked(has, is)
             for _, m in ipairs({ has, is }) do
                 if type(c[m]) == "function" then
@@ -2162,18 +2125,14 @@ do
         local fixL = Locked("HasFixedFrameLevel", "IsFixedFrameLevel")
         B.orig[c] = { parent = c:GetParent(), points = pts, scale = c:GetScale(), strata = c:GetFrameStrata(),
             level = c:GetFrameLevel(), fixS = fixS, fixL = fixL }
-        -- LibDBIcon locks its buttons to MEDIUM, level 8: unlocked while in the bag (DIALOG), or they
-        -- stay under the bag's plate, dark and out of reach of the mouse
         if c.SetFixedFrameStrata then pcall(c.SetFixedFrameStrata, c, false) end
         if c.SetFixedFrameLevel then pcall(c.SetFixedFrameLevel, c, false) end
-        -- LibDBIcon buttons are dragged around the minimap: no dragging inside the bag
         if c.RegisterForDrag then pcall(c.RegisterForDrag, c) end
         if not B.hooked[c] and ns.HSF then
             B.hooked[c] = true
             for _, m in ipairs({ "SetPoint", "SetParent", "Show", "Hide" }) do
                 pcall(ns.HSF, c, m, function() if On() and B.orig[c] then Changed() end end)
             end
-            -- a click on an addon's button closes the bag (after the addon has run its click)
             local ot = c.GetObjectType and c:GetObjectType()
             local script = (ot == "Button" or ot == "CheckButton") and "OnClick" or "OnMouseUp"
             pcall(c.HookScript, c, script, function(_, button)
@@ -2230,7 +2189,6 @@ do
             end)
         end
         B.busy = false
-        -- a button that still refuses the bag's strata: the bag goes under it instead of covering it
         local low
         for _, c in ipairs(list) do
             local okS, st = pcall(c.GetFrameStrata, c)
@@ -2252,7 +2210,6 @@ do
             panel.empty:Hide()
             panel:SetSize(PAD * 2 + cols * CELL, PAD * 2 + rows * CELL)
         end
-        -- opens towards the middle of the screen: beside the minimap, or beside the button once moved
         local f = blocks.minimap
         panel:ClearAllPoints()
         local ux, uy = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
@@ -2295,7 +2252,6 @@ do
         if full then Paint() end
         B.Layout(full)
     end
-    -- a menu opened by an addon's button (right click, most often): the bag waits for it
     function B.OverMenu(onlyOpen)
         for i = 1, 3 do
             local l = rawget(_G, "DropDownList" .. i)
@@ -2317,7 +2273,6 @@ do
     function B.AfterClick() closer:Show() end
     function B.On() return On() end
     function B.Open() return panel and panel:IsShown() or false end
-    -- moved away from the minimap: always visible (the minimap's mouse over no longer reaches it)
     function B.Free() return IsFree() end
     function B.SetToggleAlpha(a)
         if not toggle then return end
@@ -2328,8 +2283,6 @@ do
     ns.Frames_MinimapBag = function() pcall(B.Sync, true) end
     ns.Frames_MinimapBagBack = function() pcall(B.BackOnMap) end
 end
--- The mail icon: a minimap piece of its own, in the minimap's bottom right corner by default. The game shows and
--- hides it; we only give it its place (and give it back when the minimap is no longer ours).
 do
     local busy, orig, hooked = false, nil, false
     local function MailFrame()
@@ -2349,7 +2302,6 @@ do
         if type(h) ~= "number" or h <= 1 then h = 24 end
         return w * (sc or 1), h * (sc or 1)
     end
-    -- bottom right corner by default
     local piece = MinimapPiece({ key = "minimapMail", label = "Mail icon", point = "BOTTOMRIGHT", dx = -2, dy = 2,
         w = 24, h = 24, size = Size })
     local Apply
@@ -2370,7 +2322,6 @@ do
             end
             local block = piece.Block()
             local okP, _, rel = pcall(m.GetPoint, m, 1)
-            -- the 1 s check (light) only acts when the game moved the icon away from its place
             if light and okP and rel == block and m:GetParent() == f and m:GetNumPoints() == 1 then return end
             piece.Place()
             block:Show()
@@ -2427,6 +2378,7 @@ function ns.Frames_ReassertMinimap()
     end
     pcall(ApplyQueueIcons)
     if ns.Frames_MinimapMail then ns.Frames_MinimapMail(true) end
+    if ns.Music_Place then pcall(ns.Music_Place) end
 end
 local function CreateQuestBlock()
     local f = CreateBlock("quest", "Quest tracker", false)
@@ -2436,11 +2388,20 @@ end
 local function StyleLine(btn, kind)
     if btn.kind == kind then return end
     btn.kind = kind
-    local size = (kind == "title") and 14 or 12
+    local size = (kind == "title") and 14 or (kind == "zone") and 13 or 12
     ns.SetFont(btn.text, size, "OUTLINE")
     btn.size = size
 end
 local function OpenQuest(btn)
+    if btn.zoneKey then
+        local qd = ns.db and ns.db.blocks and ns.db.blocks.quest
+        if qd then
+            qd.collapsed = qd.collapsed or {}
+            qd.collapsed[btn.zoneKey] = (not qd.collapsed[btn.zoneKey]) or nil
+            if ns.Frames_UpdateQuest then pcall(ns.Frames_UpdateQuest) end
+        end
+        return
+    end
     if btn.recipeID and C_TradeSkillUI and C_TradeSkillUI.OpenRecipe then
         if pcall(C_TradeSkillUI.OpenRecipe, btn.recipeID) then return end
     end
@@ -2545,6 +2506,17 @@ function ns.Frames_CollectRecipes()
                 local ok2, sch = pcall(ts.GetRecipeSchematic, rid, recraft)
                 if ok2 and type(sch) == "table" and type(sch.name) == "string" then
                     local g = { key = "r" .. tostring(rid) .. (recraft and "x" or ""), title = sch.name, recipeID = rid, lines = {} }
+                    if type(ts.GetTradeSkillLineForRecipe) == "function" then
+                        local okL, _, lineName = pcall(ts.GetTradeSkillLineForRecipe, rid)
+                        if okL and type(lineName) == "string" and lineName ~= "" then g.prof = lineName end
+                    end
+                    if not g.prof and type(ts.GetProfessionInfoByRecipeID) == "function" then
+                        local okP, pi = pcall(ts.GetProfessionInfoByRecipeID, rid)
+                        if okP and type(pi) == "table" then
+                            local nm = pi.parentProfessionName or pi.professionName
+                            if type(nm) == "string" and nm ~= "" then g.prof = nm end
+                        end
+                    end
                     for _, slot in ipairs(sch.reagentSlotSchematics or {}) do
                         local need = slot.quantityRequired or 0
                         if need > 0 and (basic == nil or slot.reagentType == nil or slot.reagentType == basic) then
@@ -2771,7 +2743,31 @@ function ns.Frames_UpdateQuest()
         btn.text:SetJustifyH(left and "LEFT" or "RIGHT")
         btn.text:SetText(text)
         btn.questID, btn.logIndex, btn.recipeID = g and g.id, g and g.idx, g and g.recipeID
-        if kind == "title" then
+        btn.zoneKey = nil
+        if btn.arrow then btn.arrow:Hide() end
+        if kind == "zone" then
+            local ar, ag, ab = 0.95, 0.82, 0.3
+            if ns.SK and ns.SK.Accent then
+                local okA, r2, g2, b2 = pcall(ns.SK.Accent)
+                if okA and type(r2) == "number" then ar, ag, ab = r2, g2, b2 end
+            end
+            btn.text:SetTextColor(ar, ag, ab, 1)
+            if not btn.arrow then
+                btn.arrow = btn:CreateTexture(nil, "OVERLAY")
+                btn.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+                btn.arrow:SetSize(10, 10)
+            end
+            btn.arrow:SetVertexColor(ar, ag, ab)
+            btn.arrow:ClearAllPoints()
+            if left then
+                btn.arrow:SetPoint("LEFT", btn, "LEFT", 1, 0)
+            else
+                local sw = 0
+                pcall(function() sw = btn.text:GetStringWidth() or 0 end)
+                btn.arrow:SetPoint("RIGHT", btn, "RIGHT", -(sw + 5), 0)
+            end
+            btn.arrow:Show()
+        elseif kind == "title" then
             if g and type(g.tc) == "table" then btn.text:SetTextColor(g.tc[1], g.tc[2], g.tc[3], 1)
             else btn.text:SetTextColor(tr, tg, tb, 1) end
         else
@@ -2787,29 +2783,89 @@ function ns.Frames_UpdateQuest()
         y = y + btn.size + 5
         return btn
     end
-    for gi, g in ipairs(groups) do
-        local need = (gi > 1 and 8 or 0) + 19 + #g.lines * 17
-        local maxQ = math.max(1, math.min(12, qd.max or 12))
-        if (y + need > room and gi > 1) or gi > maxQ then
-            local rest = #groups - gi + 1
-            y = y + 4
-            Line(string.format(ns.T and ns.T("+%d more quests") or "+%d more quests", rest), "obj")
-            break
+    local zones = db.show.questZones ~= false and real > 0
+    qd.collapsed = qd.collapsed or {}
+    local items = {}
+    local sim, plain, porder, byProf, order, byZone = {}, {}, {}, {}, {}, {}
+    local other = ns.T and ns.T("Other quests") or "Other quests"
+    local profLabel = ns.T and ns.T("Professions") or "Professions"
+    for _, g in ipairs(groups) do
+        if g.key == "sim" then
+            sim[#sim + 1] = g
+        elseif g.recipeID then
+            local p = g.prof or profLabel
+            if not byProf[p] then byProf[p] = {}; porder[#porder + 1] = p end
+            table.insert(byProf[p], g)
+        elseif zones then
+            local z
+            if ns.QuestPlus_ZoneOf then
+                local okZ, zz = pcall(ns.QuestPlus_ZoneOf, g.key)
+                if okZ and type(zz) == "string" and zz ~= "" then z = zz end
+            end
+            z = z or other
+            if not byZone[z] then byZone[z] = {}; order[#order + 1] = z end
+            table.insert(byZone[z], g)
+        else
+            plain[#plain + 1] = g
         end
-        if gi > 1 then y = y + 8 end
-        local tb2 = Line(g.title, "title", g)
-        if g.item then wanted[#wanted + 1] = { btn = tb2, item = g.item, left = left } end
-        for _, l in ipairs(g.lines) do Line(l[1], l[2], g) end
-        shown = shown + 1
+    end
+    local function Section(key, label, list)
+        local folded = qd.collapsed[key] and true or false
+        items[#items + 1] = { zone = label, key = key, count = #list, folded = folded }
+        if not folded then
+            for _, g in ipairs(list) do items[#items + 1] = { g = g } end
+        end
+    end
+    for _, g in ipairs(sim) do items[#items + 1] = { g = g } end
+    for _, p in ipairs(porder) do Section("prof:" .. p, p, byProf[p]) end
+    for _, g in ipairs(plain) do items[#items + 1] = { g = g } end
+    for _, z in ipairs(order) do Section(z, z, byZone[z]) end
+    local maxQ = math.max(1, math.min(5, qd.max or 5))
+    local first = true
+    for ii, it in ipairs(items) do
+        if it.zone then
+            local nextG = items[ii + 1] and items[ii + 1].g
+            local need = (first and 0 or 10) + 18 + (nextG and (19 + #nextG.lines * 17) or 0)
+            if not first and (y + need > room or (nextG and shown >= maxQ)) then
+                local rest = 0
+                for j = ii, #items do if items[j].g then rest = rest + 1 end end
+                if rest > 0 then
+                    y = y + 4
+                    Line(string.format(ns.T and ns.T("+%d more quests") or "+%d more quests", rest), "obj")
+                end
+                break
+            end
+            if not first then y = y + 10 end
+            first = false
+            local txt = (left and "    " or "") .. it.zone .. (it.folded and ("  |cff8a8a84(" .. it.count .. ")|r") or "")
+            local zb = Line(txt, "zone")
+            zb.zoneKey = it.key or it.zone
+            if zb.arrow then zb.arrow:SetRotation(it.folded and 0 or -math.pi / 2) end
+        else
+            local g = it.g
+            local need = (first and 0 or 8) + 19 + #g.lines * 17
+            if (y + need > room and not first) or shown >= maxQ then
+                local rest = 0
+                for j = ii, #items do if items[j].g then rest = rest + 1 end end
+                y = y + 4
+                Line(string.format(ns.T and ns.T("+%d more quests") or "+%d more quests", rest), "obj")
+                break
+            end
+            if not first then y = y + ((items[ii - 1] and items[ii - 1].zone) and 4 or 8) end
+            first = false
+            local tb2 = Line(g.title, "title", g)
+            if g.item then wanted[#wanted + 1] = { btn = tb2, item = g.item, left = left } end
+            for _, l in ipairs(g.lines) do Line(l[1], l[2], g) end
+            shown = shown + 1
+        end
     end
     for i = li + 1, #f.lines do f.lines[i]:Hide() end
     f:SetHeight(math.max(y, 12))
     SetContent(f, real > 0)
     if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(PlaceItems, wanted) end) else pcall(PlaceItems, wanted) end
     if not itemDriver then
-        itemDriver = CreateFrame("Frame")
-        local acc = 0
-        ns.Tick.Every("frames:itemDriver", 0.1, function(_, dt)
+        itemDriver = true
+        ns.Tick.Every("frames:itemDriver", 0.1, function()
             local q = blocks.quest
             if #itemButtons == 0 then return end
             local a = (q and q:IsVisible() and q:GetEffectiveAlpha()) or 0
@@ -3008,6 +3064,9 @@ local function CreateTargetBlock()
     f.info:SetHeight(13)
     f.name = MakeText(f, 14, "CENTER")
     f.name:SetHeight(16)
+    f.mark = f:CreateTexture(nil, "OVERLAY")
+    f.mark:SetSize(18, 18)
+    f.mark:Hide()
     f.guild = MakeText(f, 11, "CENTER")
     f.guild:SetHeight(13)
     f.bar = MakeBar(f, true)
@@ -3124,6 +3183,7 @@ local function TargetChain(f)
         fs:SetPoint("BOTTOM", below, "TOP", 0, (below == f.bar.frame) and 4 or 1)
         below = fs
     end
+    f.chainTop = below
     f.chainH = TARGET_TEXT_ROOM
 end
 function ns.Frames_PlaceTargetText()
@@ -3206,6 +3266,141 @@ local function ReactionColor(unit)
     return Col(key)
 end
 ns.ReactionColor = ReactionColor
+local MARK_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+function ns.RaidMark(tex, unit)
+    if not tex then return nil end
+    local raw
+    if unit then
+        local ok, v = pcall(GetRaidTargetIndex, unit)
+        if ok then raw = v end
+    end
+    if raw == nil then
+        tex:Hide()
+        return nil
+    end
+    local secret = type(issecretvalue) == "function" and issecretvalue(raw)
+    tex:SetTexture(MARK_TEX)
+    if not secret then
+        if type(raw) ~= "number" or raw < 1 or raw > 8 then
+            tex:Hide()
+            return nil
+        end
+        local c, r = (raw - 1) % 4, math.floor((raw - 1) / 4)
+        tex:SetTexCoord(c * 0.25, (c + 1) * 0.25, r * 0.25, (r + 1) * 0.25)
+    elseif not (tex.SetSpriteSheetCell and pcall(tex.SetSpriteSheetCell, tex, raw, 4, 4, 64, 64))
+        and not (SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, tex, raw)) then
+        tex:Hide()
+        return nil
+    end
+    tex:Show()
+    return true
+end
+function ns.RaidMark_Diag()
+    local ok, v = pcall(GetRaidTargetIndex, "target")
+    local secret = ok and type(issecretvalue) == "function" and issecretvalue(v)
+    local f = blocks.target
+    local shown = "?"
+    if f and f.mark then pcall(function() shown = tostring(f.mark:IsShown()) .. " " .. tostring(f.mark:IsVisible()) end) end
+    return "raid mark: ok=" .. tostring(ok) .. " type=" .. type(v) .. " secret=" .. tostring(secret)
+        .. " value=" .. (secret and "?" or tostring(v)) .. " sprite=" .. tostring(f and f.mark and f.mark.SetSpriteSheetCell ~= nil)
+        .. " targetMark shown/visible=" .. shown
+end
+function ns.UnitMark(f, unit, has)
+    if not (f and f.mark) then return end
+    if not (has and ns.RaidMark(f.mark, unit)) then
+        f.mark:Hide()
+        return
+    end
+    f.mark:ClearAllPoints()
+    f.mark:SetPoint("BOTTOM", f.chainTop or f.name, "TOP", 0, 3)
+end
+local function TargetMark(f, has) ns.UnitMark(f, "target", has) end
+local function Secret(v) return type(issecretvalue) == "function" and issecretvalue(v) end
+local fullNames = {}
+local function Plain(v) return type(v) == "string" and not Secret(v) and v ~= "" end
+local function TipName(unit, first)
+    if not (C_TooltipInfo and C_TooltipInfo.GetUnit) then return nil end
+    local ok, data = pcall(C_TooltipInfo.GetUnit, unit)
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
+    local l = data.lines[1]
+    local txt = type(l) == "table" and l.leftText
+    if not Plain(txt) then return nil end
+    txt = txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s*<[^>]*>%s*", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    local s, e = txt:find(first, 1, true)
+    if not s then return nil end
+    local rest = txt:sub(e + 1):match("^ ([^%s,%-]+)")
+    if rest then return first .. " " .. rest end
+    return nil
+end
+function ns.FullName(unit)
+    local ok, n, extra = pcall(UnitName, unit)
+    if not ok or n == nil then return "" end
+    if not Plain(n) then return n end
+    if not (ns.db and ns.db.show and ns.db.show.fullName ~= false) then return n end
+    if n:find(" ", 1, true) then return n end
+    local player = false
+    pcall(function() player = UnitIsPlayer(unit) and true or false end)
+    if not player then return n end
+    local guid
+    pcall(function() local g = UnitGUID(unit) if Plain(g) then guid = g end end)
+    local now = GetTime and GetTime() or 0
+    local c = guid and fullNames[guid]
+    if c and (c.full or now < c.retry) then return c.full or n end
+    local full
+    if Plain(extra) then
+        local realm
+        pcall(function() realm = GetNormalizedRealmName and GetNormalizedRealmName() end)
+        if extra ~= realm and extra ~= (GetRealmName and GetRealmName()) then full = n .. " " .. extra end
+    end
+    if not full and GetUnitName then
+        local ok2, g = pcall(GetUnitName, unit, true)
+        if ok2 and Plain(g) then
+            local a, b = g:match("^([^%-]+)%-([^%-]+)$")
+            if a == n and b then
+                local realm
+                pcall(function() realm = GetNormalizedRealmName and GetNormalizedRealmName() end)
+                if b ~= realm then full = a .. " " .. b end
+            elseif g:find(" ", 1, true) and g:sub(1, #n) == n then
+                full = g
+            end
+        end
+    end
+    if not full then full = TipName(unit, n) end
+    if guid then fullNames[guid] = { full = full, retry = now + 10 } end
+    return full or n
+end
+function ns.FullName_Diag(unit)
+    unit = unit or "target"
+    local out = {}
+    local function S(v) if Secret(v) then return "<secret>" end return tostring(v) end
+    local ok, n, extra = pcall(UnitName, unit)
+    out[#out + 1] = "UnitName: " .. S(n) .. " | " .. S(extra)
+    if GetUnitName then
+        local _, a = pcall(GetUnitName, unit, true)
+        out[#out + 1] = "GetUnitName(true): " .. S(a)
+    end
+    if UnitPVPName then
+        local _, a = pcall(UnitPVPName, unit)
+        out[#out + 1] = "UnitPVPName: " .. S(a)
+    end
+    if UnitFullName then
+        local _, a, b = pcall(UnitFullName, unit)
+        out[#out + 1] = "UnitFullName: " .. S(a) .. " | " .. S(b)
+    end
+    if C_TooltipInfo and C_TooltipInfo.GetUnit then
+        local _, data = pcall(C_TooltipInfo.GetUnit, unit)
+        local l = type(data) == "table" and type(data.lines) == "table" and data.lines[1]
+        out[#out + 1] = "tooltip line 1: " .. S(type(l) == "table" and l.leftText)
+    end
+    local found = {}
+    for k, v in pairs(_G) do
+        if type(k) == "string" and k:lower():find("surname", 1, true) then found[#found + 1] = k .. "=" .. S(type(v) == "function" and "function" or v) end
+    end
+    table.sort(found)
+    out[#out + 1] = "globals: " .. (#found > 0 and table.concat(found, ", ") or "none")
+    out[#out + 1] = "result: " .. S(ns.FullName(unit))
+    return out
+end
 function ns.Frames_UpdateTarget()
     local f = blocks.target
     if not f then return end
@@ -3224,7 +3419,7 @@ function ns.Frames_UpdateTarget()
         f.bar:Set(hp, max, r, g, b, a, br, bg, bb, ba)
         local hf = ns.db.healFx or {}
         f.bar:Overlay("target", max, hf.absorbTarget, hf.healTarget, false)
-        f.name:SetText(UnitName("target") or "")
+        f.name:SetText(ns.FullName("target"))
         f.name:SetTextColor(r, g, b)
         local lvl = UnitLevel("target")
         local cls = UnitClassification("target")
@@ -3285,6 +3480,7 @@ function ns.Frames_UpdateTarget()
     if not has and not (placeholder and ns.state.sim) then f.hpText:Hide() end
     FitTargetPlate(f, (has or placeholder) and true or false)
     SetContent(f, has and true or false)
+    TargetMark(f, has)
     ns.Frames_UpdateTargetAuras()
 end
 function ns.Frames_UpdateTargetAuras()
@@ -3418,8 +3614,6 @@ CreatePlayerAuraBlocks = function()
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
     ev:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_ENABLED" then
-            -- the game's aura container is let go after a fight: put our mouse slots back right away
-            -- (they were only restored on the next aura change, which can be an hour away)
             if C_Timer and C_Timer.After then
                 C_Timer.After(0.2, function()
                     if not InCombatLockdown() and ns.Frames_UpdateAuraBlocks then pcall(ns.Frames_UpdateAuraBlocks, "player") end
@@ -3440,13 +3634,10 @@ local function LayoutPlayerAuraSlots(f)
         local s = f.slots[i]
         if not s and i <= maxN then
             s = CreateFrame("Button", nil, f, "SecureActionButtonTemplate")
-            -- up and down: with the game's "cast on key down" option, a secure button only acts on the
-            -- press, and one registered for the release alone never did anything
             if (C_AddOns ~= nil) or (C_Spell ~= nil) then s:RegisterForClicks("RightButtonUp", "RightButtonDown")
             else s:RegisterForClicks("RightButtonUp") end
             s:SetAttribute("unit", "player")
             s:SetAttribute("type2", "cancelaura")
-            -- the slot only takes the right click: hovering is left to the buff cell above it
             if s.SetMouseMotionEnabled then pcall(s.SetMouseMotionEnabled, s, false) end
             s.i = i
             s:SetScript("OnEnter", function(self)
@@ -3472,7 +3663,6 @@ local function LayoutPlayerAuraSlots(f)
                 elseif cfg.align == "right" then x = w / 2 - size - col * step
                 else x = -(per * size + (per - 1) * gap) / 2 + col * step end
                 s:ClearAllPoints()
-                -- "bars" style: the slot covers the icon and its name and bar, like the cell it sits on
                 local itemW = (cfg.style == "bars") and (size + 5 + (cfg.barWidth or 110)) or size
                 if cfg.style == "bars" and cfg.align == "right" then x = x - (itemW - size) end
                 s:SetWidth(itemW)
@@ -3521,8 +3711,6 @@ function ns.Frames_UpdateAuraBlocks(unit)
                 for _, a in ipairs(f.row) do a:EnableMouse(mouse) end
             end
             if key == "pbuffs" then
-                -- tooltips come from the cells themselves (hover only, over the icon and its name and bar),
-                -- clicks go through them to the secure slots below (right click cancels the buff)
                 local cfg = PlayerAuraCfg(f)
                 local extra = (cfg.style == "bars") and (5 + (cfg.barWidth or 110)) or 0
                 for _, a in ipairs(f.row) do
@@ -3551,8 +3739,6 @@ function ns.Frames_UpdateAuraBlocks(unit)
                         local a = f.row[i]
                         local live = a and a:IsShown() and i <= n and not ns.state.sim
                         local ws = live and rawget(a, "weaponSlot") or nil
-                        -- the buff is cancelled by its place in the player's list (the name alone did not
-                        -- cancel buffs cast by others, food, scrolls...)
                         local idx = (live and not ws) and rawget(a, "index") or nil
                         if type(idx) ~= "number" or (issecretvalue and issecretvalue(idx)) then idx = nil end
                         s:SetAttribute("spell", (live and not ws and not idx) and a.auraName or nil)
@@ -3575,9 +3761,8 @@ function ns.Frames_UpdatePlayerAuras()
     ns.Frames_UpdateAuraBlocks("player")
 end
 do
-    local poll = CreateFrame("Frame")
-    local acc, last, lastRestricted = 0, nil, nil
-    ns.Tick.Every("frames:poll", 1, function(_, dt)
+    local last, lastRestricted = nil, nil
+    ns.Tick.Every("frames:poll", 1, function()
         if not ns.db or not ns.db.show.playerAuras or ns.state.sim then return end
         local r = ns.AurasRestricted and ns.AurasRestricted() or false
         if r ~= lastRestricted then
@@ -3692,7 +3877,6 @@ function ns.Frames_ApplyLayout()
     pcall(ns.Layers_Apply)
     for key, f in pairs(blocks) do
         local d = ns.db.blocks[key]
-        -- an element that places itself (the minimap bag's button, on the minimap until moved)
         if rawget(f, "placeSelf") then
             pcall(f.placeSelf)
         elseif not f.secureAnchored and not (f.lockInCombat and InCombatLockdown()) then
@@ -3892,7 +4076,7 @@ function ns.Frames_Init()
         "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN",
         "WEAPON_ENCHANT_CHANGED", "UNIT_INVENTORY_CHANGED",
         "UNIT_MAXPOWER", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT",
-        "PLAYER_TARGET_CHANGED", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED",
+        "PLAYER_TARGET_CHANGED", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED", "RAID_TARGET_UPDATE",
         "UNIT_AURA", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION",
         "TRACKED_RECIPE_UPDATE", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
     }) do
@@ -3903,6 +4087,10 @@ function ns.Frames_Init()
             if unit == "target" then ns.Frames_UpdateTargetAuras() end
             if unit == "focus" and ns.Frames_UpdateAuraBlocks then ns.Frames_UpdateAuraBlocks("focus") end
             if unit == "player" then ns.Frames_UpdatePlayerAuras() end
+            return
+        end
+        if event == "RAID_TARGET_UPDATE" then
+            ns.Frames_UpdateTarget()
             return
         end
         if event == "PLAYER_TARGET_CHANGED" then

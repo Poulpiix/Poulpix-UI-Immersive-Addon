@@ -76,7 +76,6 @@ A("frFR", {
     ["%s Spell Damage"] = "Dégâts des sorts de %s",
     ["Fire"] = "Feu", ["Frost"] = "Givre", ["Shadow"] = "Ombre", ["Nature"] = "Nature", ["Arcane"] = "Arcanes", ["Holy"] = "Sacré",
 })
--- Gear judge (poulpix_ui_gear.lua). Order of each list: KEYS.
 do
     local KEYS = {
         "Gear judge", "Automatic (talents and level)", "Gear judge: your class cannot use it.", "Gear score:", "Profile:", "Worn.",
@@ -394,7 +393,6 @@ do
         ns.AddTranslations(lang, t)
     end
 end
--- gear judge: the profile names ("<tree> - <situation> (<variant>)") and the player's own profiles
 do
     local KEYS = { "Gear Solo", "Gear Group", "Gear Raid", "Gear AoE farming", "Gear PvP", "Gear old profile", "Gear two-hander",
         "Gear dual wield", "Gear daggers", "Gear AoE", "Gear tank", "Gear melee", "Gear utility", "Gear cat", "Gear bear",
@@ -443,3 +441,11 @@ do
         A(lang, t)
     end
 end
+A("frFR", { ["Hide the \"unspent talent points\" reminder"] = "Masquer le rappel « points de talent à utiliser »" })
+A("deDE", { ["Hide the \"unspent talent points\" reminder"] = "Erinnerung „nicht verteilte Talentpunkte“ ausblenden" })
+A("esES", { ["Hide the \"unspent talent points\" reminder"] = "Ocultar el aviso «puntos de talento sin gastar»" })
+A("zhCN", { ["Hide the \"unspent talent points\" reminder"] = "隐藏“未使用的天赋点数”提示" })
+A("koKR", { ["Hide the \"unspent talent points\" reminder"] = "\"사용하지 않은 특성 포인트\" 알림 숨기기" })
+A("ruRU", { ["Hide the \"unspent talent points\" reminder"] = "Скрыть напоминание «неиспользованные очки талантов»" })
+A("jaJP", { ["Hide the \"unspent talent points\" reminder"] = "「未使用の才能ポイント」の通知を隠す" })
+A("arAR", { ["Hide the \"unspent talent points\" reminder"] = "إخفاء تذكير \"نقاط المواهب غير المستخدمة\"" })

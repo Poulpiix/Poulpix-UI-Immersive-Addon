@@ -83,9 +83,6 @@ local function HarmHelp(sp)
     end
     return P(IsHarmfulSpell, sp.name), P(IsHelpfulSpell, sp.name)
 end
--- Items whose "use" has a target range: checking them on a unit gives more steps between your spell
--- ranges (the item need not be in your bags). Their real range is read from the game at run time, so an
--- item missing from this client is simply skipped.
 local RANGE_ITEMS = {
     harm = { 835, 4941, 18904, 7734, 10645, 13289, 2091, 3434, 4390, 4380, 10514, 16040, 10830, 17202, 21038 },
     help = { 1251, 2581, 3530, 3531, 6450, 6451, 8544, 8545, 14529, 14530, 21519, 1180, 1478, 954, 955, 1181, 17202 },
@@ -148,7 +145,6 @@ local function InRange(e, unit)
     return nil
 end
 local INTERACT = { { 3, 10 }, { 2, 11 }, { 4, 28 } }
--- exact distance, only for your group members outside instances (the game gives their position)
 local function Exact(unit)
     if not (UnitPosition and (P(UnitInParty, unit) or P(UnitInRaid, unit))) then return nil end
     local y1, x1, _, m1 = P(UnitPosition, "player")
@@ -164,7 +160,6 @@ local function Distance(unit)
     local fightNow = InCombatLockdown and InCombatLockdown()
     local lo, hi
     for _, e in ipairs(list) do
-        -- items on a friendly unit are not allowed during a fight: skip them there
         local r
         if not (e.item and fightNow and not hostile) then r = InRange(e, unit) end
         if r == true then
@@ -186,7 +181,6 @@ local function Distance(unit)
     return lo, hi
 end
 function ns.PlatePlus_Distance(unit) return Distance(unit) end
--- the game measures in yards; shown in the unit chosen on the Waypoints page (metres by default)
 local function Metric()
     local w = ns.db and ns.db.waypoint
     return not (w and w.units == "yd")
@@ -454,8 +448,7 @@ function ns.PlatePlus_Init()
         if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then ns.PlatePlus_UpdateDistances() return end
         ranges, kickCache = nil, nil
     end)
-    local acc = 0
-    ns.Tick.Every("plateplus:ev", 0.2, function(_, dt)
+    ns.Tick.Every("plateplus:ev", 0.2, function()
         local c = C()
         if c.distTarget or c.distFocus or rawget(distTexts, "target") or rawget(distTexts, "focus") then ns.PlatePlus_UpdateDistances() end
     end)

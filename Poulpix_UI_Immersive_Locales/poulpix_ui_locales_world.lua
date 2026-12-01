@@ -1588,7 +1588,6 @@ do
     end
 end
 do
-    -- character sheet, "General" category (used when the game has no string of its own)
     local KEYS = { "General", "Health", "Power", "Movement speed" }
     local T = {
         frFR = { "Général", "Vie", "Puissance", "Vitesse (déplacement)" },
@@ -1653,3 +1652,19 @@ A("koKR", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "접�
 A("ruRU", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "Миникарта максимально отдалена при входе (колесо мыши для масштаба)" })
 A("jaJP", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "ログイン時にミニマップを最大まで縮小（マウスホイールでズーム）" })
 A("arAR", { ["Minimap fully zoomed out at login (mouse wheel to zoom)"] = "الخريطة المصغّرة بأقصى ابتعاد عند الدخول (عجلة الفأرة للتكبير)" })
+A("frFR", { ["Shoulder offset on a mount (correction)"] = "Décalage d'épaule sur monture (correction)" })
+A("deDE", { ["Shoulder offset on a mount (correction)"] = "Schulterversatz auf Reittier (Korrektur)" })
+A("esES", { ["Shoulder offset on a mount (correction)"] = "Desplazamiento de hombro en montura (corrección)" })
+A("zhCN", { ["Shoulder offset on a mount (correction)"] = "坐骑上的肩部偏移（修正）" })
+A("koKR", { ["Shoulder offset on a mount (correction)"] = "탈것 탑승 시 어깨 오프셋 (보정)" })
+A("ruRU", { ["Shoulder offset on a mount (correction)"] = "Смещение через плечо верхом (поправка)" })
+A("jaJP", { ["Shoulder offset on a mount (correction)"] = "騎乗中の肩越しオフセット（補正）" })
+A("arAR", { ["Shoulder offset on a mount (correction)"] = "إزاحة الكتف على المطية (تصحيح)" })
+A("frFR", { ["Hide the social button next to the chat"] = "Masquer le bouton social à côté du chat" })
+A("deDE", { ["Hide the social button next to the chat"] = "Sozial-Schaltfläche neben dem Chat ausblenden" })
+A("esES", { ["Hide the social button next to the chat"] = "Ocultar el botón social junto al chat" })
+A("zhCN", { ["Hide the social button next to the chat"] = "隐藏聊天框旁的社交按钮" })
+A("koKR", { ["Hide the social button next to the chat"] = "채팅 옆 소셜 버튼 숨기기" })
+A("ruRU", { ["Hide the social button next to the chat"] = "Скрыть кнопку «Общение» рядом с чатом" })
+A("jaJP", { ["Hide the social button next to the chat"] = "チャット横のソーシャルボタンを隠す" })
+A("arAR", { ["Hide the social button next to the chat"] = "إخفاء زر التواصل بجانب الدردشة" })

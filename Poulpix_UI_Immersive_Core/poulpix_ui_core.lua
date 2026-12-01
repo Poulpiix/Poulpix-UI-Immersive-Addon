@@ -99,11 +99,6 @@ function ns.PerfWrap(label, fn)
         ns.PerfAdd(label, debugprofilestop() - t)
     end
 end
--- One driver for the addon's timed work. Each job runs every `seconds` (0 = every frame) and is
--- called as fn(nil, elapsed). Between two due jobs a frame costs one time check, and the driver
--- frame is hidden (no Lua at all) while no job is registered. Every(key, ...) replaces the job of
--- that key; Remove(key) drops it, also from inside the job itself. An error is reported once per
--- job and the job keeps running.
 do
     local jobs, byKey = {}, {}
     local nextDue = math.huge
@@ -251,7 +246,6 @@ local function RunTweens(dt)
         if p >= 1 then tweens[frame] = nil end
     end
 end
--- the core driver's parts, each under its own line in /ih perf
 local function FollowersStep()
     if ns.Cooldowns_Fade then ns.Cooldowns_Fade() end
     if ns.HudFollowers_Fade then pcall(ns.HudFollowers_Fade) end
@@ -929,6 +923,26 @@ local function Slash(msg)
         ns.LFG_Toggle()
         return
     end
+    if cmd == "cam" and ns.Camera_Diag then
+        local ok, lines = pcall(ns.Camera_Diag)
+        if ok then for _, l in ipairs(lines) do ns.Print(l) end else ns.Print("camera diagnostics failed: " .. tostring(lines)) end
+        return
+    end
+    if cmd == "music" and ns.Music_Diag then
+        local ok, err = pcall(ns.Music_Diag, ns.Print)
+        if not ok then ns.Print("music diagnostics failed: " .. tostring(err)) end
+        return
+    end
+    if cmd == "name" and ns.FullName_Diag then
+        local ok, lines = pcall(ns.FullName_Diag, "target")
+        if ok then for _, l in ipairs(lines) do ns.Print(l) end else ns.Print("name diagnostics failed: " .. tostring(lines)) end
+        return
+    end
+    if cmd == "mark" and ns.RaidMark_Diag then
+        local ok, msg = pcall(ns.RaidMark_Diag)
+        ns.Print(ok and msg or ("raid mark diagnostics failed: " .. tostring(msg)))
+        return
+    end
     if cmd == "lfgdiag" and ns.LFG_Diag then
         local ok, lines = pcall(ns.LFG_Diag)
         local text = ok and table.concat(lines, "\n") or ("group finder diagnostics failed: " .. tostring(lines))
@@ -940,7 +954,6 @@ local function Slash(msg)
         return
     end
     if cmd == "stats" and ns.Skin_StatsDiag then
-        -- in the copy window, like /ih mouse
         local ok, lines = pcall(ns.Skin_StatsDiag)
         local text = ok and table.concat(lines, "\n") or ("stats diagnostics failed: " .. tostring(lines))
         if ns.Report_Show then ns.Report_Show(text) else ns.Print(text) end
